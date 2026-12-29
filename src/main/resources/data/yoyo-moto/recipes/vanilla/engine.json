@@ -1,0 +1,38 @@
+{
+  "fabric:load_conditions": [
+    {
+      "condition": "yoyo-moto:recipe_mode",
+      "mode": "vanilla"
+    }
+  ],
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "CIC",
+    "TBK",
+    "CMC"
+  ],
+  "key": {
+    "C": {
+      "item": "yoyo-moto:cylinder"
+    },
+    "I": {
+      "item": "yoyo-moto:ignition"
+    },
+    "T": {
+      "item": "yoyo-moto:gearbox"
+    },
+    "B": {
+      "item": "minecraft:iron_block"
+    },
+    "K": {
+      "item": "yoyo-moto:crankshaft"
+    },
+    "M": {
+      "item": "minecraft:comparator"
+    }
+  },
+  "result": {
+    "item": "yoyo-moto:engine"
+  }
+}

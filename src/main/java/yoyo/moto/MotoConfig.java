@@ -7,9 +7,11 @@ import net.minecraft.network.FriendlyByteBuf;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Arrays;
 
 /** 所有可調數值都在這裡。欄位順序就是設定檔的順序。 */
 public class MotoConfig {
+    private static final String[] BOOL = {"false", "true"};
     private static final Object[][] DEFS = {
         {"極速", 17.0, 1.0, 60.0, "每秒幾格。調高跑更快，但地形來不及載入、也更容易衝過頭；調低比較好控制。"},
         {"氮氣倍率", 1.6, 1.0, 4.0, "噴氮氣時極速乘以多少。調高衝更猛；調到 1 等於沒有氮氣。"},
@@ -21,6 +23,10 @@ public class MotoConfig {
         {"召回距離", 32.0, 4.0, 256.0, "車離你超過幾格時，右鍵鑰匙是叫回腳下而不是收起來。調高比較常收起來；調低比較常叫回來。"},
         {"視野變化", 1.0, 0.0, 2.0, "噴氮氣時視野變寬的程度。調高更有速度感；調到 0 完全關掉。"},
         {"音量", 1.0, 0.0, 2.0, "這台車所有聲音的大小。調高更大聲；調到 0 靜音。"},
+        {"開啟燃油", 1.0, 0.0, 1.0, "true 是會耗油；false 是不耗油，油量條也會隱藏。", BOOL},
+        {"滿油里程", 10000.0, 100.0, 1000000.0, "加滿一次能跑幾格。調高更省油；調低要更常加油。"},
+        {"氮氣耗油", 50.0, 0.0, 10000.0, "噴一次氮氣多扣幾格的油。調高噴氮氣更傷油；調到 0 噴氮氣不多扣。"},
+        {"配方模式", 0.0, 0.0, 2.0, "「自動」是有裝 Create 就用 Create 配方，沒裝就用原版；也可以指定「Create」或「原版」。改完要用 /reload 才會換配方。", new String[]{"自動", "Create", "原版"}},
     };
 
     /** 本機設定檔的內容。 */
@@ -42,6 +48,17 @@ public class MotoConfig {
     public double recallDistance() { return v[7]; }
     public double fov() { return v[8]; }
     public float volume() { return (float) v[9]; }
+    public boolean fuelOn() { return v[10] > 0.5; }
+    public double fuelRange() { return v[11]; }
+    public double nitroFuel() { return v[12]; }
+    /** 0 自動、1 Create、2 原版。 */
+    public int recipeMode() { return (int) v[13]; }
+
+    private static String[] options(int i) { return DEFS[i].length > 5 ? (String[]) DEFS[i][5] : null; }
+    private static String show(int i, double d) {
+        String[] o = options(i);
+        return o == null ? String.valueOf(d) : o == BOOL ? o[(int) d] : "\"" + o[(int) d] + "\"";
+    }
 
     private static Path path() { return FabricLoader.getInstance().getConfigDir().resolve("yoyo-moto.json5"); }
 
@@ -58,7 +75,11 @@ public class MotoConfig {
                 for (int i = 0; i < DEFS.length; i++) {
                     String key = (String) DEFS[i][0];
                     if (!o.has(key)) { missing = true; continue; }
-                    double d = o.get(key).getAsDouble();
+                    double d;
+                    if (options(i) != null) {
+                        d = Arrays.asList(options(i)).indexOf(o.get(key).getAsString().trim());
+                        if (d < 0) { Moto.LOG.warn("設定「{}」看不懂，用預設值", key); d = (double) DEFS[i][1]; }
+                    } else d = o.get(key).getAsDouble();
                     if (Double.isNaN(d)) continue;
                     c.v[i] = Math.max((double) DEFS[i][2], Math.min((double) DEFS[i][3], d));
                 }
@@ -77,8 +98,9 @@ public class MotoConfig {
     private void save() throws Exception {
         StringBuilder s = new StringBuilder("// yoyo-moto 設定檔。改完存檔，在遊戲裡輸入 /moto reload 就會套用，不用重開。\n{\n");
         for (int i = 0; i < DEFS.length; i++) {
-            s.append("  // ").append(DEFS[i][4]).append("可以填 ").append(DEFS[i][2]).append(" 到 ").append(DEFS[i][3])
-             .append("，預設 ").append(DEFS[i][1]).append("。\n  \"").append(DEFS[i][0]).append("\": ").append(v[i])
+            s.append("  // ").append(DEFS[i][4]);
+            if (options(i) == null) s.append("可以填 ").append(DEFS[i][2]).append(" 到 ").append(DEFS[i][3]).append("，");
+            s.append("預設 ").append(show(i, (double) DEFS[i][1])).append("。\n  \"").append(DEFS[i][0]).append("\": ").append(show(i, v[i]))
              .append(i < DEFS.length - 1 ? ",\n\n" : "\n");
         }
         Files.createDirectories(path().getParent());

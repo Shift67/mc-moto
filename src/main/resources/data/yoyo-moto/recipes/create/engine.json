@@ -1,0 +1,49 @@
+{
+  "fabric:load_conditions": [
+    {
+      "condition": "yoyo-moto:recipe_mode",
+      "mode": "create"
+    }
+  ],
+  "type": "create:mechanical_crafting",
+  "acceptMirrored": false,
+  "pattern": [
+    " SIS ",
+    "CCBCC",
+    "STKMS",
+    " SPS ",
+    " OOO "
+  ],
+  "key": {
+    "S": {
+      "item": "create:iron_sheet"
+    },
+    "I": {
+      "item": "yoyo-moto:ignition"
+    },
+    "C": {
+      "item": "yoyo-moto:cylinder"
+    },
+    "B": {
+      "item": "create:brass_casing"
+    },
+    "T": {
+      "item": "yoyo-moto:gearbox"
+    },
+    "K": {
+      "item": "yoyo-moto:crankshaft"
+    },
+    "M": {
+      "item": "create:precision_mechanism"
+    },
+    "P": {
+      "item": "create:fluid_pipe"
+    },
+    "O": {
+      "item": "create:copper_sheet"
+    }
+  },
+  "result": {
+    "item": "yoyo-moto:engine"
+  }
+}

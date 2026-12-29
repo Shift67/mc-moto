@@ -8,7 +8,7 @@ import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.phys.AABB;
+import org.joml.Vector3f;
 import yoyo.moto.Moto;
 import yoyo.moto.MotoEntity;
 
@@ -25,10 +25,32 @@ public class MotoRenderer extends EntityRenderer<MotoEntity> {
         if (m == null) return;
         ps.pushPose();
         ps.mulPose(Axis.YP.rotationDegrees(-yaw - 90));
+        MotoAnim a = MotoAnim.of(e);
+        ps.mulPose(Axis.ZP.rotationDegrees(a.pitch(dt)));
+        ps.mulPose(Axis.XP.rotationDegrees(a.lean(dt)));
         ps.scale(1 / 16f, 1 / 16f, 1 / 16f);
         VertexConsumer vc = buf.getBuffer(RenderType.entitySolid(TEXTURE));
-        for (int part = 0; part < 4; part++) m.draw(part, ps.last(), vc, light, 0xc8141c, 0x7d0c12);
+        int paint = Paint.main(e.color()), dark = Paint.dark(e.color());
+        m.draw(MotoMesh.BODY, ps.last(), vc, light, paint, dark);
+        wheel(m, MotoMesh.REAR, MotoMesh.REAR_X, a.wheel(dt), ps, vc, light, paint, dark);
+        // 前輪、前叉和把手繞著斜的轉向軸一起轉
+        ps.translate(10.4f, 13.6f, 0);
+        ps.mulPose(STEER_AXIS.rotationDegrees(-a.steer(dt)));
+        ps.translate(-10.4f, -13.6f, 0);
+        m.draw(MotoMesh.STEER, ps.last(), vc, light, paint, dark);
+        wheel(m, MotoMesh.FRONT, MotoMesh.FRONT_X, a.wheel(dt), ps, vc, light, paint, dark);
         ps.popPose();
-        MotoAnim.of(e).drawTrail(e, dt, ps, buf.getBuffer(RenderType.entityTranslucentEmissive(TEXTURE)), 0xc8141c);
+        MotoAnim.of(e).drawTrail(e, dt, ps, buf.getBuffer(RenderType.entityTranslucentEmissive(TEXTURE)), Paint.main(e.color()));
+    }
+
+    private static final Axis STEER_AXIS = Axis.of(new Vector3f(-2.1f, 4.95f, 0).normalize());
+
+    private static void wheel(MotoMesh m, int part, float x, float angle, PoseStack ps, VertexConsumer vc, int light, int paint, int dark) {
+        ps.pushPose();
+        ps.translate(x, MotoMesh.AXLE_Y, 0);
+        ps.mulPose(Axis.ZP.rotation(angle));
+        ps.translate(-x, -MotoMesh.AXLE_Y, 0);
+        m.draw(part, ps.last(), vc, light, paint, dark);
+        ps.popPose();
     }
 }

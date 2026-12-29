@@ -1,0 +1,28 @@
+{
+  "fabric:load_conditions": [
+    {
+      "condition": "yoyo-moto:recipe_mode",
+      "mode": "vanilla"
+    }
+  ],
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "GLG",
+    " K "
+  ],
+  "key": {
+    "G": {
+      "item": "minecraft:repeater"
+    },
+    "L": {
+      "item": "minecraft:piston"
+    },
+    "K": {
+      "item": "minecraft:iron_block"
+    }
+  },
+  "result": {
+    "item": "yoyo-moto:gearbox"
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "fabric:load_conditions": [
+    {
+      "condition": "yoyo-moto:recipe_mode",
+      "mode": "create"
+    }
+  ],
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "GLG",
+    " K "
+  ],
+  "key": {
+    "G": {
+      "item": "create:cogwheel"
+    },
+    "L": {
+      "item": "create:large_cogwheel"
+    },
+    "K": {
+      "item": "create:andesite_casing"
+    }
+  },
+  "result": {
+    "item": "yoyo-moto:gearbox"
+  }
+}

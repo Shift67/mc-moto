@@ -45,6 +45,16 @@ public class MotoTest implements ClientModInitializer {
 
     @Override public void onInitializeClient() {
         ClientTickEvents.START_CLIENT_TICK.register(m -> held.forEach(k -> k.setDown(true)));
+        // 測試時不收真的鍵盤滑鼠，也不鎖住游標，這樣可以邊測邊用電腦
+        ClientTickEvents.START_CLIENT_TICK.register(m -> {
+            long w = m.getWindow().getWindow();
+            org.lwjgl.glfw.GLFW.glfwSetKeyCallback(w, null);
+            org.lwjgl.glfw.GLFW.glfwSetCharModsCallback(w, null);
+            org.lwjgl.glfw.GLFW.glfwSetCursorPosCallback(w, null);
+            org.lwjgl.glfw.GLFW.glfwSetMouseButtonCallback(w, null);
+            org.lwjgl.glfw.GLFW.glfwSetScrollCallback(w, null);
+            org.lwjgl.glfw.GLFW.glfwSetInputMode(w, org.lwjgl.glfw.GLFW.GLFW_CURSOR, org.lwjgl.glfw.GLFW.GLFW_CURSOR_NORMAL);
+        });
         ClientTickEvents.END_CLIENT_TICK.register(m -> {
             onTick.run();
             synchronized (tickLock) { ticks++; tickLock.notifyAll(); }
@@ -130,9 +140,9 @@ public class MotoTest implements ClientModInitializer {
     static MotoEntity bike() { return mc.player.getVehicle() instanceof MotoEntity m ? m : null; }
     static void key() throws Exception {
         clientDo(() -> { mc.player.getInventory().selected = 0; });
-        server(p -> { p.getInventory().setItem(0, new ItemStack(Moto.KEY)); p.getCooldowns().removeCooldown(Moto.KEY); return null; });
+        server(p -> { p.getInventory().setItem(0, new ItemStack(ModItems.KEY)); p.getCooldowns().removeCooldown(ModItems.KEY); return null; });
         ticks(3);
-        clientDo(() -> { mc.player.getCooldowns().removeCooldown(Moto.KEY); mc.gameMode.useItem(mc.player, InteractionHand.MAIN_HAND); });
+        clientDo(() -> { mc.player.getCooldowns().removeCooldown(ModItems.KEY); mc.gameMode.useItem(mc.player, InteractionHand.MAIN_HAND); });
         boolean was = client(() -> mc.player.isPassenger());
         for (int i = 0; i < 40 && client(() -> mc.player.isPassenger()) == was; i++) ticks(1);
         ticks(3);
@@ -140,7 +150,8 @@ public class MotoTest implements ClientModInitializer {
     /** 收起舊車，傳送過去，叫出新車並騎上。 */
     static void mountAt(double x, double y, double z, float yaw) throws Exception {
         held.clear(); releaseKeys();
-        server(p -> { p.stopRiding(); MotoState.Data d = MotoState.get(srv()).of(p.getUUID()); MotoEntity m = Moto.findActive(srv(), d); if (m != null) m.vanish(); d.active = null; return null; });
+        ticks(1);
+        server(p -> { p.stopRiding(); MotoState.Data d = MotoState.get(srv()).create(p.getUUID()); MotoEntity m = Moto.findActive(srv(), d); if (m != null) m.vanish(); d.active = null; return null; });
         tp(x, y, z, yaw);
         for (int i = 0; i < 200 && !client(() -> mc.player.onGround()); i++) ticks(1);
         key();

@@ -4,6 +4,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.renderer.LightTexture;
@@ -118,12 +119,15 @@ public class MotoMesh {
         float[] a = parts[part];
         Matrix4f m = pose.pose();
         Vector3f p = new Vector3f(), n = new Vector3f();
+        // 一般畫面的鏡頭在原點，背對鏡頭的面不用送；光影的陰影是平行投影，不能這樣省
+        boolean cull = RenderSystem.getProjectionMatrix().m33() == 0;
         for (int i = 0; i < a.length; i += STRIDE) {
             int tile = (int) a[i + 23];
             int rgb = tile == 0 ? paint : tile == 1 ? paint2 : 0xffffff;
             int lit = tile == 16 || tile == 18 || tile == 21 ? LightTexture.FULL_BRIGHT : light; // 大燈、儀表、尾燈
             float r = (rgb >> 16 & 255) / 255f, g = (rgb >> 8 & 255) / 255f, b = (rgb & 255) / 255f;
             n.set(a[i + 20], a[i + 21], a[i + 22]).mul(pose.normal());
+            if (cull && m.transformPosition(a[i], a[i + 1], a[i + 2], p).dot(n) >= 0) continue;
             for (int j = i; j < i + 20; j += 5) {
                 m.transformPosition(a[j], a[j + 1], a[j + 2], p);
                 vc.vertex(p.x, p.y, p.z, r, g, b, 1, a[j + 3], a[j + 4], OverlayTexture.NO_OVERLAY, lit, n.x, n.y, n.z);

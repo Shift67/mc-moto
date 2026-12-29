@@ -34,7 +34,7 @@ public class MotoCommands {
         String v = FabricLoader.getInstance().getModContainer(Moto.ID).map(m -> m.getMetadata().getVersion().getFriendlyString()).orElse("?");
         String log = "";
         try (InputStream in = Moto.class.getResourceAsStream("/CHANGELOG.md")) {
-            if (in != null) log = new String(in.readAllBytes(), StandardCharsets.UTF_8).replaceAll("(?m)^#+ *", "").replaceAll("\\n{2,}", "\n").trim();
+            if (in != null) log = new String(in.readAllBytes(), StandardCharsets.UTF_8).replaceFirst("(?s)^.*?(?=## v)", "").replaceAll("(?m)^#+ *", "").replaceAll("\\n{2,}", "\n").trim();
         } catch (Exception ignored) { }
         return "yoyo-moto v" + v + "  by 大鼻子哥布林\n" + log;
     }

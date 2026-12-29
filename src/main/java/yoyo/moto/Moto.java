@@ -5,7 +5,6 @@ import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
-import net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents;
 import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
@@ -21,8 +20,6 @@ import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
-import net.minecraft.world.item.CreativeModeTabs;
-import net.minecraft.world.item.Item;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -41,10 +38,18 @@ public class Moto implements ModInitializer {
         FabricEntityTypeBuilder.<MotoEntity>create(MobCategory.MISC, MotoEntity::new)
             .dimensions(EntityDimensions.scalable(MotoEntity.WIDTH, MotoEntity.HEIGHT))
             .fireImmune().trackRangeChunks(10).trackedUpdateRate(2).build());
-    public static final Item KEY = Registry.register(BuiltInRegistries.ITEM, id("moto_key"),
-        new MotoKeyItem(new Item.Properties().stacksTo(1)));
 
-    public static final ResourceLocation PKT_CONFIG = id("config"), PKT_NITRO = id("nitro");
+    public static final ResourceLocation PKT_CONFIG = id("config"), PKT_NITRO = id("nitro"), PKT_FX = id("fx");
+    public static final int FX_STORE = 0, FX_SUMMON = 1, FX_NITRO = 2;
+
+    /** 通知附近的人播一次音效；except 不會收到。 */
+    static void fx(int kind, MotoEntity e, ServerPlayer except) {
+        FriendlyByteBuf b = PacketByteBufs.create();
+        b.writeByte(kind);
+        b.writeDouble(e.getX()); b.writeDouble(e.getY()); b.writeDouble(e.getZ());
+        for (ServerPlayer p : ((ServerLevel) e.level()).players())
+            if (p != except && p.distanceToSqr(e) < 32 * 32) ServerPlayNetworking.send(p, PKT_FX, PacketByteBufs.copy(b));
+    }
 
     /** 在半空下車的人，落地前不受摔落傷害。 */
     public static final Map<UUID, Integer> SAFE_FALL = new HashMap<>();
@@ -52,7 +57,8 @@ public class Moto implements ModInitializer {
 
     @Override public void onInitialize() {
         MotoConfig.load();
-        ItemGroupEvents.modifyEntriesEvent(CreativeModeTabs.TOOLS_AND_UTILITIES).register(e -> e.accept(KEY));
+        ModItems.register();
+        RecipeMode.register();
         MotoCommands.register();
 
         ServerEntityEvents.ENTITY_LOAD.register((e, l) -> { if (e instanceof MotoEntity m) LOADED.add(m); });
@@ -74,8 +80,7 @@ public class Moto implements ModInitializer {
         ServerLivingEntityEvents.ALLOW_DAMAGE.register((e, src, amount) -> !(src.is(DamageTypeTags.IS_FALL)
             && (e.getVehicle() instanceof MotoEntity || SAFE_FALL.containsKey(e.getUUID()))));
         ServerPlayNetworking.registerGlobalReceiver(PKT_NITRO, (s, p, h, buf, sender) -> s.execute(() -> {
-            if (p.getVehicle() instanceof MotoEntity m)
-                m.nitro.start(MotoConfig.local.nitroTicks(), MotoConfig.local.cooldownTicks(), 10);
+            if (p.getVehicle() instanceof MotoEntity m) m.serverNitro();
         }));
         ServerPlayConnectionEvents.JOIN.register((h, sender, s) -> sendConfig(h.player));
         ServerLifecycleEvents.SERVER_STOPPED.register(s -> { LOADED.clear(); SAFE_FALL.clear(); });

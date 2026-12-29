@@ -37,6 +37,11 @@ public class MotoClient implements ClientModInitializer {
         MotoEntity.clientTick = e -> MotoAnim.of(e).tick(e);
         ClientTickEvents.END_CLIENT_TICK.register(mc -> NitroClient.tick());
         HudRenderCallback.EVENT.register(NitroClient::hud);
+        ClientPlayNetworking.registerGlobalReceiver(Moto.PKT_FX, (mc, h, buf, sender) -> {
+            int kind = buf.readByte();
+            double x = buf.readDouble(), y = buf.readDouble(), z = buf.readDouble();
+            mc.execute(() -> MotoSounds.effect(kind, x, y, z));
+        });
         ClientPlayConnectionEvents.DISCONNECT.register((h, mc) -> MotoConfig.active = MotoConfig.local);
     }
 }

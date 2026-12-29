@@ -2,6 +2,7 @@ package yoyo.moto.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import net.minecraft.client.Minecraft;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
@@ -15,6 +16,19 @@ public class MotoAnim {
     private static final int TRAIL = 14;
     private final ArrayDeque<Vec3[]> trail = new ArrayDeque<>();
 
+    /** 每刻實際走幾格。 */
+    double speed;
+    private float wheel, wheelO, lean, leanO, pitch, pitchO, steer, steerO, lastYaw;
+    private boolean started;
+    private MotoSounds.Engine engine;
+    /** 車輪半徑，單位是格。 */
+    private static final double RADIUS = 5.86 / 16;
+
+    float wheel(float dt) { return Mth.lerp(dt, wheelO, wheel); }
+    float lean(float dt) { return Mth.lerp(dt, leanO, lean); }
+    float pitch(float dt) { return Mth.lerp(dt, pitchO, pitch); }
+    float steer(float dt) { return Mth.lerp(dt, steerO, steer); }
+
     static MotoAnim of(MotoEntity e) {
         if (!(e.clientData instanceof MotoAnim)) e.clientData = new MotoAnim();
         return (MotoAnim) e.clientData;
@@ -26,7 +40,34 @@ public class MotoAnim {
         return new Vec3(e.getX() + (-s * fwd - c * right) / 16, e.getY() + up / 16, e.getZ() + (c * fwd - s * right) / 16);
     }
 
+    private void motion(MotoEntity e) {
+        wheelO = wheel; leanO = lean; pitchO = pitch; steerO = steer;
+        double dx = e.getX() - e.xo, dy = e.getY() - e.yo, dz = e.getZ() - e.zo, r = Math.toRadians(e.getYRot());
+        double fwd = dx * -Math.sin(r) + dz * Math.cos(r);
+        if (Math.abs(fwd) > 5) fwd = 0; // 傳送
+        speed = Math.abs(fwd);
+        wheel -= (float) (fwd / RADIUS);
+        if (wheel < -1000) { wheel += 318 * Math.PI; wheelO += 318 * Math.PI; }
+        float turned = started ? Mth.wrapDegrees(e.getYRot() - lastYaw) : 0;
+        lastYaw = e.getYRot();
+        started = true;
+        float k = (float) Math.min(1, speed / 0.85);
+        lean += (Mth.clamp((float) (turned * speed * 11), -34, 34) - lean) * 0.3f;
+        boolean mine = e.isControlledByLocalInstance() && e.isVehicle();
+        float bars = mine ? -e.phys.steer * (24 - 17 * k) : e.isVehicle() ? Mth.clamp(turned * 4, -24, 24) * (1 - 0.6f * k) : 0;
+        steer += (bars - steer) * 0.4f;
+        float want = 0;
+        if (e.isVehicle()) {
+            if (dy > 0.02) want = (float) Math.toDegrees(Math.atan2(dy, Math.max(0.35, speed)));
+            else if (dy < -0.15) want = (float) Math.max(-18, dy * 22);
+            if (e.isBoosting()) want += 5;
+        }
+        pitch += (Mth.clamp(want, -18, 42) - pitch) * 0.3f;
+    }
+
     void tick(MotoEntity e) {
+        motion(e);
+        if (e.isVehicle() && (engine == null || engine.finished())) Minecraft.getInstance().getSoundManager().play(engine = new MotoSounds.Engine(e));
         boolean boost = e.isBoosting();
         if (boost) {
             Vec3 p = world(e, -12.5, 9.2, 3.75), back = world(e, -20, 9.6, 3.75).subtract(p);

@@ -9,11 +9,15 @@ import net.minecraft.client.player.LocalPlayer;
 import yoyo.moto.Moto;
 import yoyo.moto.MotoConfig;
 import yoyo.moto.MotoEntity;
+import yoyo.moto.core.Fuel;
+import net.minecraft.network.chat.Component;
 
 /** 氮氣在客戶端的部分：按鍵、視野、冷卻條。 */
 public class NitroClient {
     private static boolean riding, wasDown;
     private static float fov;
+    private static boolean lowWarned, wasReady;
+    private static MotoEntity lastBike;
 
     static MotoEntity myBike() {
         LocalPlayer p = Minecraft.getInstance().player;
@@ -36,14 +40,27 @@ public class NitroClient {
 
     private static void fire(MotoEntity m) {
         MotoConfig c = MotoConfig.active;
-        if (m.nitro.start(c.nitroTicks(), c.cooldownTicks(), 0)) ClientPlayNetworking.send(Moto.PKT_NITRO, PacketByteBufs.empty());
+        if (m.fuel() <= 0) return;
+        if (m.nitro.start(c.nitroTicks(), c.cooldownTicks(), 0)) {
+            ClientPlayNetworking.send(Moto.PKT_NITRO, PacketByteBufs.empty());
+            MotoSounds.on(MotoSounds.NITRO, 0.9f, m);
+        }
     }
 
     static void tick() {
         MotoEntity m = myBike();
+        boolean ready = m != null && m.nitro.ready();
+        if (ready && !wasReady && m == lastBike) MotoSounds.on(MotoSounds.READY, 0.6f, m);
+        wasReady = ready;
+        lastBike = m;
         boolean on = m != null && m.nitro.active();
         fov += ((on ? 1 : 0) - fov) * (on ? 0.4f : 0.15f);
         if (fov < 0.001f) fov = 0;
+        if (m != null && m.tickCount > 10) {
+            boolean low = m.fuel() <= Fuel.LOW;
+            if (low && !lowWarned) Minecraft.getInstance().player.displayClientMessage(Component.translatable("msg.yoyo-moto.fuel_low"), true);
+            lowWarned = low;
+        }
     }
 
     public static float fovFactor(AbstractClientPlayer p) {
@@ -56,10 +73,20 @@ public class NitroClient {
         Minecraft mc = Minecraft.getInstance();
         MotoEntity m = myBike();
         if (m == null || mc.options.hideGui) return;
-        int w = 60, x = (g.guiWidth() - w) / 2, y = g.guiHeight() - 68;
-        float k = m.nitro.charge(MotoConfig.active.nitroTicks());
+        boolean fuel = MotoConfig.active.fuelOn();
+        int mid = g.guiWidth() / 2, y = g.guiHeight() - 86;
+        bar(g, fuel ? mid - 62 : mid - 25, y, "氮", m.nitro.charge(MotoConfig.active.nitroTicks()), m.nitro.active() ? RED : m.nitro.ready() ? WHITE : GRAY);
+        if (fuel) bar(g, mid + 7, y, "油", m.fuel(), m.fuel() <= Fuel.LOW ? RED : WHITE);
+    }
+
+    private static final int RED = 0xFFE0262E, WHITE = 0xFFF0F0F0, GRAY = 0xFF9A9AA0;
+
+    private static void bar(GuiGraphics g, int x, int y, String name, float k, int color) {
+        int w = 44;
+        g.drawString(Minecraft.getInstance().font, name, x, y - 3, 0xFFF0F0F0);
+        x += 11;
         g.fill(x - 1, y - 1, x + w + 1, y + 4, 0xB0101012);
         g.fill(x, y, x + w, y + 3, 0xFF3A3A3E);
-        g.fill(x, y, x + Math.round(w * k), y + 3, m.nitro.ready() || m.nitro.active() ? 0xFFC8141C : 0xFFB8B8BC);
+        g.fill(x, y, x + (k > 0 ? Math.max(1, Math.round(w * k)) : 0), y + 3, color);
     }
 }

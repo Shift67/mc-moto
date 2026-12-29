@@ -1,0 +1,29 @@
+{
+  "fabric:load_conditions": [
+    {
+      "condition": "yoyo-moto:recipe_mode",
+      "mode": "create"
+    }
+  ],
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " S ",
+    "SPS",
+    " U "
+  ],
+  "key": {
+    "S": {
+      "item": "create:iron_sheet"
+    },
+    "P": {
+      "item": "yoyo-moto:engine_piston"
+    },
+    "U": {
+      "item": "create:copper_sheet"
+    }
+  },
+  "result": {
+    "item": "yoyo-moto:cylinder"
+  }
+}

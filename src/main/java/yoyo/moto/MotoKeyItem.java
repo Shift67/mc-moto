@@ -23,10 +23,17 @@ public class MotoKeyItem extends Item {
 
     /** 車在附近就收起來，不在就叫到腳下並騎上去。 */
     public static void toggle(ServerPlayer p) {
-        MotoState.Data d = MotoState.get(p.server).of(p.getUUID());
+        MotoState state = MotoState.get(p.server);
+        MotoState.Data d = state.peek(p.getUUID());
+        if (d == null) {
+            p.displayClientMessage(Component.translatable("msg.yoyo-moto.no_moto"), true);
+            return;
+        }
+        state.setDirty();
         MotoEntity now = Moto.findActive(p.server, d);
         if (now != null && (p.getVehicle() == now
                 || now.level() == p.level() && now.distanceTo(p) <= MotoConfig.local.recallDistance())) {
+            Moto.fx(Moto.FX_STORE, now, null);
             now.vanish();
             d.active = null;
             p.displayClientMessage(Component.translatable("msg.yoyo-moto.stored"), true);
@@ -43,5 +50,6 @@ public class MotoKeyItem extends Item {
         d.active = fresh.getUUID(); // 停在沒載入區塊的舊車，之後載入時對不上這個 UUID 就會消失
         p.serverLevel().addFreshEntity(fresh);
         p.startRiding(fresh, true);
+        Moto.fx(Moto.FX_SUMMON, fresh, null);
     }
 }

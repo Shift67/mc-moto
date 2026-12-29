@@ -1,5 +1,10 @@
 package yoyo.moto;
 
+import net.minecraft.world.item.DyeItem;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import yoyo.moto.core.Fuel;
 import yoyo.moto.core.MotoPhysics;
 import yoyo.moto.core.Nitro;
 import yoyo.moto.core.Terrain;
@@ -36,6 +41,7 @@ public class MotoEntity extends Entity {
     private static final EntityDataAccessor<Boolean> SEA = SynchedEntityData.defineId(MotoEntity.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Boolean> LAVA = SynchedEntityData.defineId(MotoEntity.class, EntityDataSerializers.BOOLEAN);
 
+    private static final EntityDataAccessor<Float> FUEL = SynchedEntityData.defineId(MotoEntity.class, EntityDataSerializers.FLOAT);
     private static final EntityDataAccessor<Boolean> BOOST = SynchedEntityData.defineId(MotoEntity.class, EntityDataSerializers.BOOLEAN);
 
     private UUID owner;
@@ -66,6 +72,7 @@ public class MotoEntity extends Entity {
         entityData.define(SEA, false);
         entityData.define(LAVA, false);
         entityData.define(BOOST, false);
+        entityData.define(FUEL, 1f);
     }
 
     public void setup(Player p, MotoState.Data d) {
@@ -79,9 +86,12 @@ public class MotoEntity extends Entity {
         entityData.set(COLOR, d.color);
         entityData.set(SEA, d.sea);
         entityData.set(LAVA, d.lava);
+        entityData.set(FUEL, (float) d.fuel);
     }
 
     public UUID owner() { return owner; }
+    /** 油量 0 到 1；關閉燃油時永遠是滿的。 */
+    public float fuel() { return MotoConfig.active.fuelOn() ? entityData.get(FUEL) : 1; }
     public int color() { return entityData.get(COLOR); }
     public boolean hasSea() { return entityData.get(SEA); }
     public boolean hasLava() { return entityData.get(LAVA); }
@@ -106,6 +116,36 @@ public class MotoEntity extends Entity {
         if (level().isClientSide || isRemoved()) return;
         MotoState.Data d = MotoState.get(level().getServer()).peek(owner);
         if (d == null || !getUUID().equals(d.active)) vanish();
+        else apply(d);
+    }
+
+    /** 我的那筆存檔資料，只能在伺服器用。 */
+    private MotoState.Data data() {
+        MotoState s = MotoState.get(level().getServer());
+        s.setDirty();
+        return s.peek(owner);
+    }
+
+    void serverNitro() {
+        MotoConfig c = MotoConfig.local;
+        MotoState.Data d = data();
+        if (d == null || c.fuelOn() && d.fuel <= 0 || !nitro.start(c.nitroTicks(), c.cooldownTicks(), 10)) return;
+        Moto.fx(Moto.FX_NITRO, this, getControllingPassenger() instanceof ServerPlayer p ? p : null);
+        if (c.fuelOn()) d.fuel = Fuel.afterNitro(d.fuel, c.nitroFuel(), c.fuelRange());
+    }
+
+    /** 上一刻伺服器看到的位置，用來算實際騎了多遠。 */
+    private Vec3 fuelFrom;
+    private void burnFuel() {
+        Vec3 now = position();
+        if (isVehicle() && fuelFrom != null && MotoConfig.local.fuelOn() && !now.equals(fuelFrom)) {
+            MotoState.Data d = data();
+            if (d != null) {
+                d.fuel = Fuel.afterMove(d.fuel, now.distanceTo(fuelFrom), MotoConfig.local.fuelRange());
+                entityData.set(FUEL, (float) d.fuel);
+            }
+        }
+        fuelFrom = isVehicle() ? now : null;
     }
 
     // ---------------------------------------------------------------- 每一刻
@@ -126,6 +166,7 @@ public class MotoEntity extends Entity {
             lerpTick();
         } else if (!isParked()) settle();
         nitro.tick();
+        if (!level().isClientSide) burnFuel();
         if (!level().isClientSide) entityData.set(BOOST, nitro.active() && isVehicle());
         setDeltaMovement(Vec3.ZERO);
         if (level().isClientSide) clientTick.accept(this);
@@ -163,7 +204,7 @@ public class MotoEntity extends Entity {
     private void drive(LivingEntity rider) {
         MotoConfig cfg = MotoConfig.active;
         double drag = isInWater() || isInLava() ? 0.35 : 1;
-        setYRot(getYRot() + phys.control(Math.signum(rider.zza), Math.signum(rider.xxa), cfg.maxSpeed(), nitro.active() ? cfg.nitroMult() : 1, drag));
+        setYRot(getYRot() + phys.control(Math.signum(rider.zza), Math.signum(rider.xxa), Fuel.topSpeed(cfg.maxSpeed(), fuel() <= 0), nitro.active() ? cfg.nitroMult() : 1, drag));
         phys.step(terrain, getYRot(), cfg.climb());
     }
 
@@ -199,13 +240,43 @@ public class MotoEntity extends Entity {
 
     @Override public InteractionResult interact(Player p, InteractionHand hand) {
         if (p.isSecondaryUseActive()) return InteractionResult.PASS;
-        if (p.getItemInHand(hand).is(Moto.KEY)) return InteractionResult.PASS; // 交給鑰匙自己處理
+        if (p.getItemInHand(hand).is(ModItems.KEY)) return InteractionResult.PASS; // 交給鑰匙自己處理
         if (level().isClientSide) return InteractionResult.SUCCESS;
         if (!p.getUUID().equals(owner)) {
             p.displayClientMessage(Component.translatable("msg.yoyo-moto.not_yours"), true);
             return InteractionResult.CONSUME;
         }
+        if (p.getItemInHand(hand).is(ModItems.CAN_FULL)) return refuel(p, hand);
+        if (p.getItemInHand(hand).getItem() instanceof DyeItem dye) {
+            MotoState.Data d = data();
+            if (d != null && d.color != dye.getDyeColor().getId()) {
+                d.color = dye.getDyeColor().getId();
+                apply(d);
+                if (!p.getAbilities().instabuild) p.getItemInHand(hand).shrink(1);
+                level().playSound(null, this, SoundEvents.DYE_USE, SoundSource.PLAYERS, 1, 1);
+            }
+            return InteractionResult.CONSUME;
+        }
         return p.startRiding(this) ? InteractionResult.CONSUME : InteractionResult.PASS;
+    }
+
+    private InteractionResult refuel(Player p, InteractionHand hand) {
+        MotoState.Data d = data();
+        if (d == null) return InteractionResult.CONSUME;
+        if (!MotoConfig.local.fuelOn() || d.fuel >= 0.9995) {
+            p.displayClientMessage(Component.translatable("msg.yoyo-moto.fuel_full"), true);
+            return InteractionResult.CONSUME;
+        }
+        d.fuel = 1;
+        apply(d);
+        p.displayClientMessage(Component.translatable("msg.yoyo-moto.refueled"), true);
+        if (!p.getAbilities().instabuild) {
+            p.getItemInHand(hand).shrink(1);
+            ItemStack empty = new ItemStack(ModItems.CAN_EMPTY);
+            if (p.getItemInHand(hand).isEmpty()) p.setItemInHand(hand, empty);
+            else if (!p.getInventory().add(empty)) p.drop(empty, false);
+        }
+        return InteractionResult.CONSUME;
     }
 
     @Override protected boolean canAddPassenger(Entity e) { return !isVehicle() && e instanceof Player && e.getUUID().equals(owner); }

@@ -24,6 +24,10 @@ class Scenarios {
             case "park" -> { openWorld("ZZ_moto_test_park"); parkTest(); }
             case "recall" -> { openWorld("ZZ_moto_test_recall"); recallTest(); }
             case "nitro" -> { openWorld("ZZ_moto_test_nitro"); nitroTest(); }
+            case "oldsave" -> oldsaveTest();
+            case "craft" -> { openWorld("ZZ_moto_test_craft"); craftTest(); }
+            case "fuel" -> { openWorld("ZZ_moto_test_fuel"); fuelTest(); }
+            case "look" -> { openWorld("ZZ_moto_test_look"); lookTest(); }
             default -> throw new IllegalArgumentException(part);
         }
     }
@@ -269,5 +273,203 @@ class Scenarios {
         server(p -> { p.stopRiding(); var h = net.minecraft.world.entity.EntityType.BOAT.create(p.level()); h.moveTo(p.getX(), p.getY(), p.getZ(), 0, 0); p.level().addFreshEntity(h); p.startRiding(h, true); return null; });
         ticks(10); held.add(mc.options.keyJump); ticks(3); boolean j = client(() -> mc.player.input.jumping); held.clear(); releaseKeys();
         check("坐船時空白鍵沒被攔", j, j);
+    }
+
+    // ---------------------------------------------------------------- 配方
+
+    /** 照配方的擺法放材料，確認只會做出這一樣東西。 */
+    static net.minecraft.world.item.ItemStack craft(net.minecraft.server.level.ServerPlayer p, String id, Map<String, Integer> bag, List<String> bad) {
+        var rm = srv().getRecipeManager();
+        net.minecraft.world.item.crafting.CraftingRecipe r = null;
+        for (var x : rm.getAllRecipesFor(net.minecraft.world.item.crafting.RecipeType.CRAFTING))
+            if (x.getId().getNamespace().equals("yoyo-moto") && x.getId().getPath().replaceAll(".*/", "").equals(id)) {
+                if (r != null) bad.add(id + " 有兩份配方");
+                r = x;
+            }
+        if (r == null) { bad.add(id + " 沒有配方"); return net.minecraft.world.item.ItemStack.EMPTY; }
+        var menu = new net.minecraft.world.inventory.CraftingMenu(0, p.getInventory());
+        var grid = new net.minecraft.world.inventory.TransientCraftingContainer(menu, 3, 3);
+        int w = r instanceof net.minecraft.world.item.crafting.ShapedRecipe sr ? sr.getWidth() : 3, i = 0;
+        for (var ing : r.getIngredients()) {
+            if (!ing.isEmpty()) {
+                var st = ing.getItems()[0].copy(); st.setCount(1);
+                grid.setItem(i / w * 3 + i % w, st);
+                String k = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(st.getItem()).toString();
+                if (k.startsWith("yoyo-moto:")) {
+                    int have = bag.getOrDefault(k, 0);
+                    if (have < 1) bad.add(id + " 缺 " + k); else bag.put(k, have - 1);
+                }
+            }
+            i++;
+        }
+        var hits = rm.getRecipesFor(net.minecraft.world.item.crafting.RecipeType.CRAFTING, grid, p.level());
+        if (hits.size() != 1) bad.add(id + " 跟別的配方撞到：" + hits.stream().map(h -> h.getId().toString()).toList());
+        var out = r.assemble(grid, p.level().registryAccess());
+        bag.merge(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(out.getItem()).toString(), out.getCount(), Integer::sum);
+        return out;
+    }
+
+    static List<String> buildAll() throws Exception {
+        return server(p -> {
+            List<String> bad = new ArrayList<>(); Map<String, Integer> bag = new HashMap<>();
+            for (int i = 0; i < 4; i++) { craft(p, "engine_piston", bag, bad); craft(p, "cylinder", bag, bad); }
+            for (String s : "crankshaft gearbox ignition engine frame exhaust wheel wheel front_fork fuel_tank fairing seat moto moto_key fuel_can_empty fuel_can_full".split(" ")) craft(p, s, bag, bad);
+            if (bag.getOrDefault("yoyo-moto:moto", 0) != 1) bad.add("沒有做出機車");
+            bag.remove("yoyo-moto:moto"); bag.values().removeIf(v -> v == 0);
+            for (String k : List.of("moto_key", "fuel_can_full", "sea_core", "lava_core")) bag.remove("yoyo-moto:" + k);
+            if (!bag.isEmpty()) bad.add("多出零件 " + bag);
+            return bad;
+        });
+    }
+
+    static void setConfig(String key, String value) throws Exception {
+        java.nio.file.Path c = java.nio.file.Path.of("config/yoyo-moto.json5");
+        String t = java.nio.file.Files.readString(c), n = t.replaceAll("\"" + key + "\": [^,\\n]+", "\"" + key + "\": " + value);
+        java.nio.file.Files.writeString(c, n);
+    }
+
+    static void craftTest() throws Exception {
+        boolean create = net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("create");
+        info("有沒有裝 Create：" + create);
+        for (String mode : List.of("自動", "Create", "原版")) {
+            setConfig("配方模式", "\"" + mode + "\""); cmd("reload"); Thread.sleep(3000); ticks(20);
+            List<String> bad = buildAll();
+            check("配方模式「" + mode + "」從零件做到整台車，沒有撞配方", bad.isEmpty(), RecipeMode.current() + " " + bad);
+        }
+        setConfig("配方模式", "\"自動\""); cmd("reload"); Thread.sleep(2000); ticks(20);
+        // 沒有車時用鑰匙
+        clientDo(() -> mc.player.getInventory().selected = 0);
+        server(p -> { p.getInventory().clearContent(); p.getInventory().setItem(0, new net.minecraft.world.item.ItemStack(ModItems.KEY)); return null; }); ticks(5);
+        clientDo(() -> mc.gameMode.useItem(mc.player, net.minecraft.world.InteractionHand.MAIN_HAND)); ticks(10);
+        check("還沒有機車的人用鑰匙叫不出車", bikes().isEmpty() && server(p -> MotoState.get(srv()).peek(p.getUUID()) == null), bikes().size());
+        server(p -> { p.getInventory().setItem(0, new net.minecraft.world.item.ItemStack(ModItems.MOTO)); return null; }); ticks(5);
+        clientDo(() -> mc.gameMode.useItem(mc.player, net.minecraft.world.InteractionHand.MAIN_HAND)); ticks(10);
+        check("使用機車物品後綁定並得到一把鑰匙", server(p -> MotoState.get(srv()).peek(p.getUUID()) != null && p.getInventory().countItem(ModItems.KEY) == 1 && p.getInventory().countItem(ModItems.MOTO) == 0), server(p -> p.getInventory().getItem(0).toString()));
+        server(p -> { p.getInventory().setItem(0, new net.minecraft.world.item.ItemStack(ModItems.MOTO)); return null; }); ticks(5);
+        clientDo(() -> mc.gameMode.useItem(mc.player, net.minecraft.world.InteractionHand.MAIN_HAND)); ticks(10);
+        check("已經有車再用機車物品不消耗", server(p -> p.getInventory().countItem(ModItems.MOTO) == 1), "");
+        fill(-6, G, -6, 6, G + 4, 6, Blocks.AIR); tp(0.5, G, 0.5, 0); key();
+        check("用鑰匙叫得出車", client(MotoTest::bike) != null, "");
+        // /moto 指令
+        setConfig("極速", "20.0"); cmd("moto reload"); ticks(5);
+        check("/moto reload 立刻套用", client(() -> MotoConfig.active.maxSpeed()) == 1.0, client(() -> MotoConfig.active.maxSpeed()));
+        setConfig("極速", "17.0"); cmd("moto reload");
+        int v = server(p -> srv().getCommands().performPrefixedCommand(p.createCommandSourceStack(), "moto version")); ticks(5); shot("version");
+        check("/moto version 有回應", v == 1, v);
+    }
+
+    // ---------------------------------------------------------------- 燃油
+
+    static double fuelNow() throws Exception { return server(p -> MotoState.get(srv()).peek(p.getUUID()).fuel); }
+    static void setFuel(double v) throws Exception { server(p -> { MotoState.Data d = MotoState.get(srv()).peek(p.getUUID()); d.fuel = v; MotoEntity m = Moto.findActive(srv(), d); if (m != null) m.apply(d); return null; }); ticks(4); }
+    static void useOnBike(net.minecraft.world.item.ItemStack st) throws Exception {
+        server(p -> { p.getInventory().setItem(0, st); return null; }); ticks(4);
+        MotoEntity b = client(() -> { for (var e : mc.level.entitiesForRendering()) if (e instanceof MotoEntity m) return m; return null; });
+        clientDo(() -> { mc.player.getInventory().selected = 0; mc.gameMode.interact(mc.player, b, net.minecraft.world.InteractionHand.MAIN_HAND); }); ticks(8);
+    }
+
+    static void fuelTest() throws Exception {
+        lane(0, 330);
+        mountAt(0.5, G, 0.5, 0); setFuel(1);
+        Vec3 a = server(p -> p.getVehicle().position()); ride(100); held.clear(); releaseKeys(); for (int i = 0; i < 300 && client(() -> bike().phys.speed) != 0; i++) ticks(1); ticks(5);
+        Vec3 b = server(p -> p.getVehicle().position()); double used = (1 - fuelNow()) * 10000;
+        check("照實際移動距離扣油", Math.abs(used - a.distanceTo(b)) < 0.5, "騎 " + f(a.distanceTo(b)) + " 扣 " + f(used));
+        double f0 = fuelNow(); ticks(30); check("停著不扣油", fuelNow() == f0, f((f0 - fuelNow()) * 10000));
+        tapSpace(); ticks(100); Vec3 c = server(p -> p.getVehicle().position());
+        double extra = (f0 - fuelNow()) * 10000 - b.distanceTo(c);
+        check("噴一次氮氣多扣 50 格", Math.abs(extra - 50) < 0.5, f(extra));
+        shot("hud"); setFuel(0.15); ticks(5); shot("hud-low");
+        // 沒油
+        mountAt(0.5, G, 0.5, 0); setFuel(0); Log l = ride(60);
+        check("沒油時極速每秒 6 格", Math.abs(l.end(10) - 6) < 0.05, f(l.end(10)));
+        tapSpace(); ticks(5); check("沒油不能噴氮氣", !client(() -> bike().isBoosting()), "");
+        lane(20, 60); fill(14, G, 20, 26, G + 9, 60, Blocks.STONE);
+        mountAt(20.5, G, 0.5, 0); setFuel(0); l = ride(160);
+        check("沒油照樣爬 10 格懸崖", l.last()[1] > G + 9.9 && l.inside == 0, f(l.last()[1] - G));
+        // 加油
+        mountAt(40.5, G, 0.5, 0); dismount(); setFuel(0.4);
+        useOnBike(new net.minecraft.world.item.ItemStack(ModItems.CAN_FULL));
+        check("滿油罐加滿並還空油罐", fuelNow() == 1 && server(p -> p.getInventory().countItem(ModItems.CAN_EMPTY) == 1 && p.getInventory().countItem(ModItems.CAN_FULL) == 0), fuelNow());
+        useOnBike(new net.minecraft.world.item.ItemStack(ModItems.CAN_FULL));
+        check("油是滿的就不消耗", server(p -> p.getInventory().countItem(ModItems.CAN_FULL) == 1), "");
+        // 收起來、重開
+        setFuel(0.5); key(); key(); if (client(MotoTest::bike) == null) key();
+        double half = fuelNow(); key();
+        openWorld("ZZ_moto_test_fuel"); key();
+        check("油用到一半收起來、重進世界再叫出來一樣", Math.abs(half - 0.5) < 1e-3 && fuelNow() == half && Math.abs(client(() -> bike().fuel()) - half) < 1e-4, f(half) + " / " + f(fuelNow()));
+        setConfig("開啟燃油", "false"); cmd("moto reload"); ticks(5); setFuel(0);
+        l = ride(80); shot("hud-off"); check("關閉燃油照滿油跑", Math.abs(l.end(5) - 17) < 0.2, f(l.end(5)));
+        setConfig("開啟燃油", "true"); cmd("moto reload");
+    }
+
+    /** 先把舊版跑出來的 ZZ_moto_test_nitro 存檔複製到 saves，再跑這個。 */
+    static void oldsaveTest() throws Exception {
+        if (!java.nio.file.Files.exists(java.nio.file.Path.of("saves/ZZ_moto_test_nitro/data/yoyo_moto.dat"))) { check("有舊存檔可以測", false, "先複製存檔"); return; }
+        openWorld("ZZ_moto_test_nitro");
+        MotoState.Data d = server(p -> MotoState.get(srv()).peek(p.getUUID()));
+        check("舊存檔載入後機車資料還在，油是滿的", d != null && d.fuel == 1 && d.color == 14, d == null ? "沒有資料" : "油 " + d.fuel + " 顏色 " + d.color);
+        fill(-6, G, -6, 6, G + 4, 6, Blocks.AIR); tp(0.5, G, 0.5, 0); key(); if (client(MotoTest::bike) == null) key();
+        check("舊存檔叫得出車", client(MotoTest::bike) != null && bikes().size() == 1, bikes().size());
+    }
+
+    // ---------------------------------------------------------------- 外觀
+
+    static void lookTest() throws Exception {
+        fill(-30, G, -30, 30, G + 8, 200, Blocks.AIR);
+        mountAt(0.5, G, 0.5, 0); dismount();
+        server(p -> { p.getInventory().clearContent(); return null; });
+        tp(0.5, G, 3.5, 90);
+        for (net.minecraft.world.item.DyeColor c : net.minecraft.world.item.DyeColor.values()) {
+            useOnBike(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.DyeItem.byColor(c), 2));
+            int left = server(p -> p.getInventory().getItem(0).getCount());
+            int now = client(() -> { for (var e : mc.level.entitiesForRendering()) if (e instanceof MotoEntity m) return m.color(); return -1; });
+            if (now != c.getId() || left != (c.getId() == 14 ? 2 : 1) && left != 1) check("染色 " + c, false, now + " 剩 " + left);
+        }
+        check("16 色染料都能換色，每次用 1 個", true, "");
+        useOnBike(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.BLUE_DYE, 5));
+        useOnBike(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.BLUE_DYE, 5));
+        check("同色不消耗", server(p -> p.getInventory().getItem(0).getCount()) == 5, "");
+        // 丟掉鑰匙、收起來再叫，顏色還在
+        key(); key(); if (client(MotoTest::bike) == null) key();
+        check("收放後顏色還在", client(() -> bike().color()) == 11, client(() -> bike().color()));
+        dismount(); useOnBike(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.RED_DYE));
+        server(p -> { p.getInventory().clearContent(); return null; });
+        clientDo(() -> mc.options.hideGui = true);
+        // 側面、前面
+        mountAt(0.5, G, 0.5, 0); dismount(); server(p -> { p.getInventory().clearContent(); return null; });
+        view(-3.0, G + 0.2, 0.6, -90, 12, "side"); view(-2.0, G + 0.3, 2.8, -140, 14, "front"); view(2.2, G + 0.6, -2.2, 45, 18, "rear");
+        cmd("time set midnight"); view(-2.0, G + 0.3, 2.8, -140, 14, "night-front"); view(2.2, G + 0.6, -2.2, 45, 18, "night-rear"); cmd("time set noon");
+        // 騎乘姿勢和動態
+        mountAt(0.5, G, 0.5, 0); server(p -> { p.getInventory().clearContent(); return null; });
+        rideView(90, 0, "ride-side"); rideView(-150, 0, "ride-front");
+        ride(50); held.add(mc.options.keyLeft); ticks(12);
+        clientDo(() -> mc.options.setCameraType(CameraType.THIRD_PERSON_BACK)); ticks(2); shot("lean-back"); 
+        check("左右轉時車身傾斜", Math.abs(client(() -> yoyo.moto.client.TestAccess.lean(bike()))) > 15, f(client(() -> yoyo.moto.client.TestAccess.lean(bike()))));
+        held.remove(mc.options.keyLeft); clientDo(() -> mc.options.keyLeft.setDown(false)); ticks(15);
+        double w0 = client(() -> yoyo.moto.client.TestAccess.wheel(bike())), z0 = client(() -> { return mc.player.getVehicle().getX() * -Math.sin(Math.toRadians(bike().getYRot())) + mc.player.getVehicle().getZ() * Math.cos(Math.toRadians(bike().getYRot())); });
+        ticks(10);
+        double w1 = client(() -> yoyo.moto.client.TestAccess.wheel(bike())), z1 = client(() -> { return mc.player.getVehicle().getX() * -Math.sin(Math.toRadians(bike().getYRot())) + mc.player.getVehicle().getZ() * Math.cos(Math.toRadians(bike().getYRot())); });
+        check("輪子轉速跟車速一致", Math.abs((w0 - w1) * 5.86 / 16 - (z1 - z0)) < 0.15, "輪子滾 " + f((w0 - w1) * 5.86 / 16) + " 格，車走 " + f(z1 - z0) + " 格");
+        clientDo(() -> { mc.options.setCameraType(CameraType.FIRST_PERSON); mc.options.hideGui = false; });
+        check("音效事件有註冊", client(() -> yoyo.moto.client.TestAccess.sound()), "");
+        // FPS
+        held.clear(); releaseKeys(); dismount(); tp(0.5, G, -80.5, 180); 
+        mountAt(0.5, G, -40.5, 0); dismount(); 
+        clientDo(() -> { mc.options.framerateLimit().set(260); mc.getWindow().setFramerateLimit(260); });
+        double on = 0, off = 0;
+        for (int i = 0; i < 4; i++) { tp(0.5, G, -44.5, 0); on += fps(); tp(0.5, G, -44.5, 180); off += fps(); }
+        info("站著看車 / 背對車的平均每格毫秒：" + f(on / 4) + " / " + f(off / 4) + "，掉 " + f((on - off) / on * 100) + "%");
+    }
+    static double fps() throws Exception {
+        long[] f = {0}; long t = System.nanoTime();
+        int a = client(() -> yoyo.moto.client.TestAccess.frames()); Thread.sleep(2500); int b = client(() -> yoyo.moto.client.TestAccess.frames());
+        return (System.nanoTime() - t) / 1e6 / Math.max(1, b - a);
+    }
+    static void view(double x, double y, double z, float yaw, float pitch, String name) throws Exception {
+        cmd("gamemode spectator @p"); server(p -> { p.teleportTo(p.serverLevel(), x, y - 1.0, z, yaw, pitch); return null; }); ticks(12); shot(name); cmd("gamemode survival @p");
+    }
+    static void rideView(float yaw, float pitch, String name) throws Exception {
+        clientDo(() -> { mc.options.setCameraType(CameraType.THIRD_PERSON_BACK); mc.player.setYRot(bike().getYRot() + yaw); mc.player.setXRot(5); }); ticks(3); shot(name);
+        clientDo(() -> mc.options.setCameraType(CameraType.FIRST_PERSON));
     }
 }

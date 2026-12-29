@@ -13,6 +13,8 @@ public class MotoState extends SavedData {
     public static class Data {
         public int color = 14; // DyeColor.RED
         public boolean sea, lava;
+        /** 油量，0 到 1。 */
+        public double fuel = 1;
         /** 目前唯一有效的那台實體；null 代表收起來了。其他 UUID 的機車一律作廢。 */
         public UUID active;
     }
@@ -24,7 +26,8 @@ public class MotoState extends SavedData {
     }
 
     public Data peek(UUID player) { return player == null ? null : all.get(player); }
-    public Data of(UUID player) { setDirty(); return all.computeIfAbsent(player, k -> new Data()); }
+    /** 有這筆資料就代表擁有機車。舊存檔裡的每一筆也都算擁有。 */
+    public Data create(UUID player) { setDirty(); return all.computeIfAbsent(player, k -> new Data()); }
 
     static MotoState load(CompoundTag t) {
         MotoState s = new MotoState();
@@ -36,6 +39,7 @@ public class MotoState extends SavedData {
                 if (c.contains("color")) d.color = Math.floorMod(c.getInt("color"), 16);
                 d.sea = c.getBoolean("sea");
                 d.lava = c.getBoolean("lava");
+                if (c.contains("fuel")) d.fuel = Math.max(0, Math.min(1, c.getDouble("fuel"))); // 舊存檔沒有這欄，當成滿油
                 if (c.hasUUID("active")) d.active = c.getUUID("active");
                 s.all.put(UUID.fromString(k), d);
             } catch (Exception e) { Moto.LOG.error("跳過一筆壞掉的機車資料 {}", k, e); }
@@ -50,11 +54,12 @@ public class MotoState extends SavedData {
             c.putInt("color", d.color);
             c.putBoolean("sea", d.sea);
             c.putBoolean("lava", d.lava);
+            c.putDouble("fuel", d.fuel);
             if (d.active != null) c.putUUID("active", d.active);
             players.put(k.toString(), c);
         });
         t.put("players", players);
-        t.putInt("format", 1);
+        t.putInt("format", 2);
         return t;
     }
 }

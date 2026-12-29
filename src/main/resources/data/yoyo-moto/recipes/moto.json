@@ -1,0 +1,38 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "FTS",
+    "KEX",
+    "WRW"
+  ],
+  "key": {
+    "F": {
+      "item": "yoyo-moto:fairing"
+    },
+    "T": {
+      "item": "yoyo-moto:fuel_tank"
+    },
+    "S": {
+      "item": "yoyo-moto:seat"
+    },
+    "K": {
+      "item": "yoyo-moto:front_fork"
+    },
+    "E": {
+      "item": "yoyo-moto:engine"
+    },
+    "X": {
+      "item": "yoyo-moto:exhaust"
+    },
+    "W": {
+      "item": "yoyo-moto:wheel"
+    },
+    "R": {
+      "item": "yoyo-moto:frame"
+    }
+  },
+  "result": {
+    "item": "yoyo-moto:moto"
+  }
+}
