@@ -633,7 +633,7 @@ class Scenarios {
     }
     static void seaCheck() throws Exception {
         ticks(40); List<String> was = java.nio.file.Files.readAllLines(java.nio.file.Path.of("sea-before.txt"));
-        tp(0.5, G, 60, 0); ticks(40);
+        info("重開時還騎著車：" + client(() -> bike() != null) + "，冰 " + ice()); tp(0.5, G, -20.5, 0); ticks(100); // 重開時人還在車上會繼續鋪冰，離開後要等滿 3 秒
         check("海中央強制關閉再重開，冰全部變回水", Paver.orphans > 300 && ice() == 0 && diff(was, snap(-SX, 0, SX, SZ)) == 0, "載入時撿到 " + Paver.orphans + " 塊");
         key(); if (client(MotoTest::bike) == null) key();
         check("重開後升級還在", client(() -> bike() != null && bike().hasSea()), "");
