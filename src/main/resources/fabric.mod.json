@@ -7,6 +7,7 @@
   "authors": ["大鼻子哥布林"],
   "license": "All-Rights-Reserved",
   "environment": "*",
+  "mixins": [{ "config": "yoyo-moto.client.mixins.json", "environment": "client" }],
   "entrypoints": {
     "main": ["yoyo.moto.Moto"],
     "client": ["yoyo.moto.client.MotoClient"]

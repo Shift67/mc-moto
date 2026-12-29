@@ -169,7 +169,7 @@ public class MotoTest implements ClientModInitializer {
             onTick = () -> {
                 MotoEntity b = mc.player == null ? null : bike();
                 if (b == null) return;
-                pos.add(new double[]{b.getX(), b.getY(), b.getZ(), b.phys.speed});
+                pos.add(new double[]{b.getX(), b.getY(), b.getZ(), b.phys.speed, mc.player.getFieldOfViewModifier(), b.nitro.active() ? 1 : b.nitro.ready() ? 0 : -1});
                 if (!mc.level.noCollision(b, b.getBoundingBox().deflate(0.05))) inside++;
             };
         }

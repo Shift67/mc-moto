@@ -1,6 +1,7 @@
 package yoyo.moto;
 
 import yoyo.moto.core.MotoPhysics;
+import yoyo.moto.core.Nitro;
 import yoyo.moto.core.Terrain;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
@@ -24,6 +25,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 
 import java.util.List;
 import java.util.UUID;
+import java.util.function.Consumer;
 
 public class MotoEntity extends Entity {
     public static final float WIDTH = 0.9f, HEIGHT = 1.2f, RIDDEN_HEIGHT = (float) MotoPhysics.RIDDEN_HEIGHT, PARKED_WIDTH = 1.7f;
@@ -34,7 +36,15 @@ public class MotoEntity extends Entity {
     private static final EntityDataAccessor<Boolean> SEA = SynchedEntityData.defineId(MotoEntity.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Boolean> LAVA = SynchedEntityData.defineId(MotoEntity.class, EntityDataSerializers.BOOLEAN);
 
+    private static final EntityDataAccessor<Boolean> BOOST = SynchedEntityData.defineId(MotoEntity.class, EntityDataSerializers.BOOLEAN);
+
     private UUID owner;
+    /** 騎的人的客戶端和伺服器各自計時。 */
+    public final Nitro nitro = new Nitro();
+    /** 客戶端畫面用的狀態，伺服器不會碰。 */
+    public Object clientData;
+    public boolean wideCulling;
+    public static Consumer<MotoEntity> clientTick = e -> { };
 
     /** 物理狀態，只有真正在開車的那一端（騎的人的客戶端）會用到。 */
     public final MotoPhysics phys = new MotoPhysics();
@@ -55,6 +65,7 @@ public class MotoEntity extends Entity {
         entityData.define(COLOR, 14);
         entityData.define(SEA, false);
         entityData.define(LAVA, false);
+        entityData.define(BOOST, false);
     }
 
     public void setup(Player p, MotoState.Data d) {
@@ -74,6 +85,7 @@ public class MotoEntity extends Entity {
     public int color() { return entityData.get(COLOR); }
     public boolean hasSea() { return entityData.get(SEA); }
     public boolean hasLava() { return entityData.get(LAVA); }
+    public boolean isBoosting() { return level().isClientSide && isControlledByLocalInstance() ? nitro.active() : entityData.get(BOOST); }
     public boolean isParked() { return entityData.get(PARKED); }
 
     private AABB riddenBox(double x, double y, double z) {
@@ -113,7 +125,10 @@ public class MotoEntity extends Entity {
         } else if (level().isClientSide) {
             lerpTick();
         } else if (!isParked()) settle();
+        nitro.tick();
+        if (!level().isClientSide) entityData.set(BOOST, nitro.active() && isVehicle());
         setDeltaMovement(Vec3.ZERO);
+        if (level().isClientSide) clientTick.accept(this);
         clearFire();
         fallDistance = 0;
     }
@@ -148,7 +163,7 @@ public class MotoEntity extends Entity {
     private void drive(LivingEntity rider) {
         MotoConfig cfg = MotoConfig.active;
         double drag = isInWater() || isInLava() ? 0.35 : 1;
-        setYRot(getYRot() + phys.control(Math.signum(rider.zza), Math.signum(rider.xxa), cfg.maxSpeed(), 1, drag));
+        setYRot(getYRot() + phys.control(Math.signum(rider.zza), Math.signum(rider.xxa), cfg.maxSpeed(), nitro.active() ? cfg.nitroMult() : 1, drag));
         phys.step(terrain, getYRot(), cfg.climb());
     }
 
@@ -277,6 +292,7 @@ public class MotoEntity extends Entity {
     @Override public boolean skipAttackInteraction(Entity e) { return true; }
     @Override public boolean canChangeDimensions() { return false; }
     @Override public boolean startRiding(Entity e, boolean force) { return false; }
+    @Override public AABB getBoundingBoxForCulling() { return getBoundingBox().inflate(wideCulling ? 24 : 1.5); }
     @Override public boolean isPickable() { return !isRemoved(); }
 
     // 花草、蜘蛛網、靈魂沙都不減速，也不踩壞耕地

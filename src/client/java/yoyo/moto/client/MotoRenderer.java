@@ -29,5 +29,6 @@ public class MotoRenderer extends EntityRenderer<MotoEntity> {
         VertexConsumer vc = buf.getBuffer(RenderType.entitySolid(TEXTURE));
         for (int part = 0; part < 4; part++) m.draw(part, ps.last(), vc, light, 0xc8141c, 0x7d0c12);
         ps.popPose();
+        MotoAnim.of(e).drawTrail(e, dt, ps, buf.getBuffer(RenderType.entityTranslucentEmissive(TEXTURE)), 0xc8141c);
     }
 }

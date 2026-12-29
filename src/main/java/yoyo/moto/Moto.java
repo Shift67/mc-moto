@@ -44,7 +44,7 @@ public class Moto implements ModInitializer {
     public static final Item KEY = Registry.register(BuiltInRegistries.ITEM, id("moto_key"),
         new MotoKeyItem(new Item.Properties().stacksTo(1)));
 
-    public static final ResourceLocation PKT_CONFIG = id("config");
+    public static final ResourceLocation PKT_CONFIG = id("config"), PKT_NITRO = id("nitro");
 
     /** 在半空下車的人，落地前不受摔落傷害。 */
     public static final Map<UUID, Integer> SAFE_FALL = new HashMap<>();
@@ -73,6 +73,10 @@ public class Moto implements ModInitializer {
         });
         ServerLivingEntityEvents.ALLOW_DAMAGE.register((e, src, amount) -> !(src.is(DamageTypeTags.IS_FALL)
             && (e.getVehicle() instanceof MotoEntity || SAFE_FALL.containsKey(e.getUUID()))));
+        ServerPlayNetworking.registerGlobalReceiver(PKT_NITRO, (s, p, h, buf, sender) -> s.execute(() -> {
+            if (p.getVehicle() instanceof MotoEntity m)
+                m.nitro.start(MotoConfig.local.nitroTicks(), MotoConfig.local.cooldownTicks(), 10);
+        }));
         ServerPlayConnectionEvents.JOIN.register((h, sender, s) -> sendConfig(h.player));
         ServerLifecycleEvents.SERVER_STOPPED.register(s -> { LOADED.clear(); SAFE_FALL.clear(); });
     }

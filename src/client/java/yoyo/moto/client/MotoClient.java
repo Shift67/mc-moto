@@ -1,6 +1,8 @@
 package yoyo.moto.client;
 
 import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry;
@@ -11,6 +13,7 @@ import net.minecraft.server.packs.PackType;
 import net.minecraft.server.packs.resources.ResourceManager;
 import yoyo.moto.Moto;
 import yoyo.moto.MotoConfig;
+import yoyo.moto.MotoEntity;
 
 import java.io.Reader;
 
@@ -31,6 +34,9 @@ public class MotoClient implements ClientModInitializer {
             MotoConfig c = MotoConfig.read(buf);
             mc.execute(() -> MotoConfig.active = mc.hasSingleplayerServer() ? MotoConfig.local : c);
         });
+        MotoEntity.clientTick = e -> MotoAnim.of(e).tick(e);
+        ClientTickEvents.END_CLIENT_TICK.register(mc -> NitroClient.tick());
+        HudRenderCallback.EVENT.register(NitroClient::hud);
         ClientPlayConnectionEvents.DISCONNECT.register((h, mc) -> MotoConfig.active = MotoConfig.local);
     }
 }

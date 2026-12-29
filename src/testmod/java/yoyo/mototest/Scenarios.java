@@ -23,6 +23,7 @@ class Scenarios {
             case "fall" -> { openWorld("ZZ_moto_test_fall"); fallTest(); }
             case "park" -> { openWorld("ZZ_moto_test_park"); parkTest(); }
             case "recall" -> { openWorld("ZZ_moto_test_recall"); recallTest(); }
+            case "nitro" -> { openWorld("ZZ_moto_test_nitro"); nitroTest(); }
             default -> throw new IllegalArgumentException(part);
         }
     }
@@ -213,5 +214,60 @@ class Scenarios {
         dismount(); String before = pose(bikes().get(0));
         openWorld("ZZ_moto_test_recall");
         check("重進世界後位置角度不變", bikes().size() == 1 && pose(bikes().get(0)).equals(before), bikes().isEmpty() ? "沒了" : pose(bikes().get(0)));
+    }
+
+    static void tapSpace() throws Exception { held.add(mc.options.keyJump); ticks(2); held.remove(mc.options.keyJump); clientDo(() -> mc.options.keyJump.setDown(false)); }
+
+    static void nitroTest() throws Exception {
+        lane(0, 330);
+        mountAt(0.5, G, 0.5, 0); ride(75); shot("ready");
+        Log l = new Log(); tapSpace(); ticks(12); shot("boost-first");
+        check("伺服器知道在噴", server(p -> ((MotoEntity) p.getVehicle()).isBoosting()), "");
+        ticks(40);
+        tapSpace(); ticks(3); check("冷卻中按了沒反應", !client(() -> bike().isBoosting()), "");
+        shot("cooldown");
+        for (int i = 0; i < 200 && !client(() -> bike().nitro.ready()); i++) ticks(1);
+        ticks(3); l.stop();
+        int on = 0, cool = 0, first = -1; double top = 0, fov = 0;
+        for (int i = 1; i < l.pos.size(); i++) {
+            double[] q = l.pos.get(i);
+            if (q[5] == 1) { on++; if (first < 0) first = i; }
+            if (q[5] == -1) cool++;
+            top = Math.max(top, l.avg(i - 1, i)); fov = Math.max(fov, q[4]);
+        }
+        check("噴氮氣真的變 1.6 倍（每秒 27.2 格）", Math.abs(top - 27.2) < 0.05, f(top) + "，一秒內跑了 " + f(l.avg(first, first + 20)) + " 格");
+        check("按一下噴 1 秒", Math.abs(on - 20) <= 1, on + " 刻");
+        check("冷卻 5 秒", Math.abs(cool - 100) <= 1, cool + " 刻");
+        check("噴的時候視野變寬", fov > 1.2, f(fov));
+        check("噴完速度回到 17、視野縮回", Math.abs(l.end(3) - 17) < 0.05 && l.last()[4] < 1.01, f(l.end(3)) + " / " + f(l.last()[4]));
+        double jump = 0; for (int i = 1; i < l.pos.size(); i++) jump = Math.max(jump, l.pos.get(i - 1)[4] - l.pos.get(i)[4]);
+        check("視野是平滑縮回", jump < 0.08, "每刻最多縮 " + f(jump));
+        held.clear(); releaseKeys();
+        // 第三人稱看火焰和光軌
+        fill(-6, G, -8, 6, G + 6, 330, Blocks.AIR);
+        cmd("time set midnight");
+        mountAt(0.5, G, 0.5, 0); clientDo(() -> mc.options.setCameraType(CameraType.THIRD_PERSON_BACK)); ride(40);
+        for (int i = 0; i < 100 && !client(() -> bike().nitro.ready()); i++) ticks(1);
+        tapSpace(); ticks(11); shot("boost-third");
+        clientDo(() -> mc.options.setCameraType(CameraType.FIRST_PERSON)); cmd("time set noon");
+        // 長按不會連噴
+        held.add(mc.options.keyJump); ticks(130); boolean again = client(() -> bike() != null && bike().isBoosting()); held.remove(mc.options.keyJump);
+        check("一直按著不會自己連噴", !again, again);
+        // 爬坡時噴
+        lane(20, 200); fill(14, G, 60, 26, G + 9, 200, Blocks.STONE);
+        mountAt(20.5, G, 0.5, 0); l = new Log(); held.add(mc.options.keyUp); ticks(40); tapSpace(); ticks(50); l.stop();
+        check("噴著氮氣上 10 格懸崖", l.last()[1] > G + 9.9 && l.inside == 0 && l.maxRise() <= 0.95, f(l.last()[1] - G) + " 卡牆 " + l.inside);
+        // 其他時候空白鍵不受影響
+        mountAt(100.5, G, 0.5, 0); dismount(); ticks(5);
+        double y0 = client(() -> mc.player.getY()); held.add(mc.options.keyJump); ticks(4); double y1 = client(() -> mc.player.getY()); held.clear(); releaseKeys(); ticks(15);
+        check("走路時空白鍵照樣跳", y1 > y0 + 0.5, f(y1 - y0));
+        server(p -> { var h = net.minecraft.world.entity.EntityType.HORSE.create(p.level()); h.setTamed(true); h.equipSaddle(null); h.moveTo(p.getX(), p.getY(), p.getZ(), 0, 0); p.level().addFreshEntity(h); p.startRiding(h, true); return null; });
+        ticks(10); double hy = client(() -> mc.player.getVehicle().getY());
+        held.add(mc.options.keyJump); ticks(12); held.remove(mc.options.keyJump); clientDo(() -> mc.options.keyJump.setDown(false));
+        double peak = hy; for (int i = 0; i < 8; i++) { ticks(1); peak = Math.max(peak, client(() -> mc.player.getVehicle().getY())); }
+        check("騎馬時空白鍵照樣跳", peak > hy + 0.4, f(peak - hy));
+        server(p -> { p.stopRiding(); var h = net.minecraft.world.entity.EntityType.BOAT.create(p.level()); h.moveTo(p.getX(), p.getY(), p.getZ(), 0, 0); p.level().addFreshEntity(h); p.startRiding(h, true); return null; });
+        ticks(10); held.add(mc.options.keyJump); ticks(3); boolean j = client(() -> mc.player.input.jumping); held.clear(); releaseKeys();
+        check("坐船時空白鍵沒被攔", j, j);
     }
 }
