@@ -39,8 +39,10 @@ public class Moto implements ModInitializer {
             .dimensions(EntityDimensions.scalable(MotoEntity.WIDTH, MotoEntity.HEIGHT))
             .fireImmune().trackRangeChunks(10).trackedUpdateRate(2).build());
 
-    public static final ResourceLocation PKT_CONFIG = id("config"), PKT_NITRO = id("nitro"), PKT_FX = id("fx");
-    public static final int FX_STORE = 0, FX_SUMMON = 1, FX_NITRO = 2;
+    public static final ResourceLocation PKT_CONFIG = id("config"), PKT_NITRO = id("nitro"), PKT_FX = id("fx"), PKT_HORN = id("horn"), PKT_SET_CONFIG = id("set_config");
+    /** 喇叭最短間隔幾刻。 */
+    public static final int HORN_TICKS = 8;
+    public static final int FX_STORE = 0, FX_SUMMON = 1, FX_NITRO = 2, FX_HORN = 3;
 
     /** 通知附近的人播一次音效；except 不會收到。 */
     static void fx(int kind, MotoEntity e, ServerPlayer except) {
@@ -92,6 +94,20 @@ public class Moto implements ModInitializer {
         ServerPlayNetworking.registerGlobalReceiver(PKT_NITRO, (s, p, h, buf, sender) -> s.execute(() -> {
             if (p.getVehicle() instanceof MotoEntity m) m.serverNitro();
         }));
+        ServerPlayNetworking.registerGlobalReceiver(PKT_HORN, (s, p, h, buf, sender) -> s.execute(() -> {
+            if (p.getVehicle() instanceof MotoEntity m && m.getControllingPassenger() == p) m.serverHorn(p);
+        }));
+        ServerPlayNetworking.registerGlobalReceiver(PKT_SET_CONFIG, (s, p, h, buf, sender) -> {
+            double[] v = new double[Math.min(64, buf.readableBytes() / 8)];
+            for (int i = 0; i < v.length; i++) v[i] = buf.readDouble();
+            s.execute(() -> {
+                if (!MotoCommands.canReload(p.createCommandSourceStack())) return;
+                int mode = MotoConfig.local.recipeMode();
+                MotoConfig.update(v, false, true);
+                s.getPlayerList().getPlayers().forEach(Moto::sendConfig);
+                if (mode != MotoConfig.local.recipeMode()) s.reloadResources(s.getPackRepository().getSelectedIds());
+            });
+        });
         ServerPlayConnectionEvents.JOIN.register((h, sender, s) -> sendConfig(h.player));
         ServerLifecycleEvents.SERVER_STOPPED.register(s -> { LOADED.clear(); SAFE_FALL.clear(); SAFE_FIRE.clear(); });
     }

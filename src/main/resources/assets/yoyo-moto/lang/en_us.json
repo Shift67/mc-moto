@@ -35,5 +35,11 @@
   "block.yoyo-moto.lava_road": "Lava Road",
   "msg.yoyo-moto.lava_done": "Your motorcycle can now ride on lava",
   "msg.yoyo-moto.lava_already": "This motorcycle already has a Lava Core",
-  "msg.yoyo-moto.lava_needs_sea": "Install a Sea Core first"
+  "msg.yoyo-moto.lava_needs_sea": "Install a Sea Core first",
+  "key.categories.yoyo-moto": "McMotor",
+  "key.yoyo-moto.horn": "Horn",
+  "key.yoyo-moto.settings": "Open settings",
+  "screen.yoyo-moto.settings": "McMotor Settings",
+  "screen.yoyo-moto.save": "Save",
+  "screen.yoyo-moto.locked": "Set by the server admin"
 }

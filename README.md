@@ -16,8 +16,12 @@
 - 做零件，組裝成「機車」，拿著按右鍵就永久綁定，並得到一把鑰匙
 - 鑰匙右鍵：叫車、收車。空白鍵：氮氣。潛行鍵：下車
 - 拿染料對車右鍵換色，拿滿油罐對車右鍵加油
+- H 鍵：喇叭。天黑時大燈會自動照亮前方
+- 裝 [Mod Menu](https://modrinth.com/mod/modmenu/versions?g=1.20.1) 就能在遊戲裡調設定；沒裝的話，在按鍵設定裡替「開啟設定」指定一個鍵
 - 渡海核心讓車騎在水上，熔岩核心讓車騎在岩漿上
 
+![大燈](docs/img/headlight.png)
+![設定](docs/img/settings.png)
 ![升級外觀](docs/img/upgrades.png)
 ![渡海](docs/img/sea.png)
 ![岩漿](docs/img/lava.png)

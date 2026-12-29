@@ -35,6 +35,8 @@ class Scenarios {
             case "cover" -> { openWorld("ZZ_moto_test_cover"); coverShots(); }
             case "upgrade" -> { openWorld("ZZ_moto_test_upgrade"); upgradeShots(); }
             case "held" -> { openWorld("ZZ_moto_test_held"); heldShots(); }
+            case "fps" -> { openWorld("ZZ_moto_test_fps"); fpsTest(); }
+            case "extra" -> { openWorld("ZZ_moto_test_extra"); extraTest(); }
             case "seakill" -> { openWorld("ZZ_moto_test_seakill"); seaKill(); }
             case "seacheck" -> { openWorld("ZZ_moto_test_seakill"); seaCheck(); }
             default -> throw new IllegalArgumentException(part);
@@ -469,9 +471,10 @@ class Scenarios {
         for (int i = 0; i < 4; i++) { tp(0.5, G, -44.5, 0); on += fps(); tp(0.5, G, -44.5, 180); off += fps(); }
         info("站著看車 / 背對車的平均每格毫秒：" + f(on / 4) + " / " + f(off / 4) + "，掉 " + f((on - off) / on * 100) + "%");
     }
-    static double fps() throws Exception {
+    static double fps() throws Exception { return fps(2500); }
+    static double fps(int ms) throws Exception {
         long[] f = {0}; long t = System.nanoTime();
-        int a = client(() -> yoyo.moto.client.TestAccess.frames()); Thread.sleep(2500); int b = client(() -> yoyo.moto.client.TestAccess.frames());
+        int a = client(() -> yoyo.moto.client.TestAccess.frames()); Thread.sleep(ms); int b = client(() -> yoyo.moto.client.TestAccess.frames());
         return (System.nanoTime() - t) / 1e6 / Math.max(1, b - a);
     }
     static void view(double x, double y, double z, float yaw, float pitch, String name) throws Exception {
@@ -757,5 +760,94 @@ class Scenarios {
             shot("held-" + n + "-third");
             clientDo(() -> mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON)); ticks(5);
         }
+    }
+
+    static void gpu(boolean on) throws Exception { clientDo(() -> yoyo.moto.client.TestAccess.gpu(on)); }
+
+    /** 新舊畫法在同一個遊戲裡輪流量，另外拍同角度的圖比外觀。 */
+    static void fpsTest() throws Exception {
+        fill(-14, G, -14, 14, G + 8, 14, Blocks.AIR);
+        mountAt(0.5, G, 0.5, 0); giveSea(); giveLava(); dismount(); server(p -> { p.getInventory().clearContent(); return null; });
+        check("用得到顯示卡畫法", client(() -> yoyo.moto.client.TestAccess.gpuUsable()), "");
+        clientDo(() -> mc.options.hideGui = true);
+        for (String t : new String[]{"day", "night"}) {
+            cmd("time set " + (t.equals("day") ? "noon" : "midnight"));
+            for (boolean g : new boolean[]{false, true}) { gpu(g); String n = t + (g ? "-gpu" : "-cpu"); view(-2.4, G + 0.5, 3.0, -140, 12, n + "-front"); view(2.4, G + 0.9, -2.6, 42, 16, n + "-rear"); }
+        }
+        cmd("time set noon"); ticks(20);
+        clientDo(() -> { mc.options.framerateLimit().set(260); mc.getWindow().setFramerateLimit(260); });
+        // 0 不畫車、1 只有影子、2 舊畫法、3 新畫法。每 12 格畫面換一種，連續輪很多輪，電腦忽快忽慢會平均分給每一種
+        tp(0.5, G, -3.5, 0); ticks(40);
+        double[] t = client(() -> yoyo.moto.client.TestAccess.startBench()) ? new double[4] : null;
+        Thread.sleep(45000);
+        double[][] q = client(() -> yoyo.moto.client.TestAccess.stopBench());
+        for (int k = 0; k < 4; k++) t[k] = q[k][0];
+        info("每格毫秒 沒車 / 只有影子 / 舊畫法 / 新畫法：" + f(t[0]) + " / " + f(t[1]) + " / " + f(t[2]) + " / " + f(t[3]) + "，每種 " + (int) q[0][1] + " 格");
+        info("掉幀 舊 " + f((t[2] - t[0]) / t[2] * 100) + "%，新 " + f((t[3] - t[0]) / t[3] * 100) + "%，其中影子 " + f((t[1] - t[0]) / t[1] * 100) + "%");
+        check("站著看車 FPS 掉不超過 5%", (t[3] - t[0]) / t[3] <= 0.05, f((t[3] - t[0]) / t[3] * 100) + "%");
+        gpu(true); clientDo(() -> mc.options.hideGui = false);
+    }
+
+    static int lamps() throws Exception {
+        return client(() -> { int n = 0; for (BlockPos p : BlockPos.betweenClosed(-20, G - 1, -20, 20, G + 8, 200)) if (mc.level.getBlockState(p).is(Blocks.LIGHT)) n++; return n; });
+    }
+    static int blockLight(double x, double y, double z) throws Exception { return client(() -> mc.level.getBrightness(net.minecraft.world.level.LightLayer.BLOCK, BlockPos.containing(x, y, z))); }
+
+    /** 遊戲內設定、喇叭、大燈。 */
+    static void extraTest() throws Exception {
+        fill(-20, G, -20, 20, G + 8, 200, Blocks.AIR);
+        // 設定
+        clientDo(() -> mc.setScreen(yoyo.moto.client.TestAccess.settings())); ticks(5); shot("settings");
+        clientDo(() -> yoyo.moto.client.TestAccess.setAndSave(0, 9)); ticks(10);
+        if (net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("modmenu")) {
+            var open = Class.forName("com.terraformersmc.modmenu.ModMenu").getMethod("getConfigScreen", String.class, net.minecraft.client.gui.screens.Screen.class);
+            String via = client(() -> { try { return String.valueOf(open.invoke(null, "yoyo-moto", null)); } catch (ReflectiveOperationException e) { return e.toString(); } });
+            check("從 Mod Menu 打得開設定", via.contains("SettingsScreen"), via);
+        }
+        String file = java.nio.file.Files.readString(net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir().resolve("yoyo-moto.json5"));
+        check("設定畫面改極速，馬上生效也寫進檔案", yoyo.moto.MotoConfig.local.v[0] == 9 && client(() -> yoyo.moto.MotoConfig.active.v[0]) == 9 && file.contains("\"極速\": 9.0"), "");
+        mountAt(0.5, G, 0.5, 0); ride(60); double sp = client(() -> bike().phys.speed) * 20;
+        check("極速真的變成 9", Math.abs(sp - 9) < 0.2, f(sp)); releaseKeys(); held.clear(); ticks(20);
+        clientDo(() -> mc.setScreen(yoyo.moto.client.TestAccess.settings())); ticks(3); clientDo(() -> yoyo.moto.client.TestAccess.setAndSave(13, 2)); ticks(60);
+        check("改配方模式會自動重新載入，其他設定不變", yoyo.moto.MotoConfig.local.recipeMode() == 2 && yoyo.moto.MotoConfig.local.v[0] == 9 && client(() -> yoyo.moto.MotoConfig.active.recipeMode()) == 2, "");
+        clientDo(() -> mc.setScreen(yoyo.moto.client.TestAccess.settings())); ticks(3);
+        clientDo(() -> { var d = new yoyo.moto.MotoConfig().v; yoyo.moto.client.TestAccess.setAndSave(0, d[0]); }); ticks(10);
+        // 喇叭
+        int h0 = client(yoyo.moto.client.TestAccess::hornPlayed);
+        clientDo(() -> net.minecraft.client.KeyMapping.click(com.mojang.blaze3d.platform.InputConstants.getKey(yoyo.moto.client.TestAccess.horn().saveString()))); ticks(3);
+        int h1 = client(yoyo.moto.client.TestAccess::hornPlayed);
+        for (int i = 0; i < 20; i++) { clientDo(() -> net.minecraft.client.KeyMapping.click(com.mojang.blaze3d.platform.InputConstants.getKey(yoyo.moto.client.TestAccess.horn().saveString()))); ticks(1); }
+        int h2 = client(yoyo.moto.client.TestAccess::hornPlayed);
+        check("按一下叭一聲，狂按有間隔", h1 - h0 == 1 && h2 - h1 >= 2 && h2 - h1 <= 4, (h1 - h0) + " / " + (h2 - h1));
+        dismount(); int h3 = client(yoyo.moto.client.TestAccess::hornPlayed);
+        clientDo(() -> net.minecraft.client.KeyMapping.click(com.mojang.blaze3d.platform.InputConstants.getKey(yoyo.moto.client.TestAccess.horn().saveString()))); ticks(3);
+        check("沒騎車按了沒聲音", client(yoyo.moto.client.TestAccess::hornPlayed) == h3, "");
+        // 大燈
+        mountAt(0.5, G, 0.5, 0); ticks(20);
+        check("白天不開燈", lamps() == 0, lamps());
+        cmd("time set midnight"); ticks(30);
+        check("晚上前方 8 格變亮", blockLight(0.5, G + 1, 8.5) >= 13, blockLight(0.5, G + 1, 8.5));
+        check("伺服器的世界沒有多方塊", server(p -> { for (BlockPos q : BlockPos.betweenClosed(-20, G, -20, 20, G + 6, 40)) if (p.serverLevel().getBlockState(q).is(Blocks.LIGHT)) return false; return true; }), "");
+        clientDo(() -> mc.options.setCameraType(CameraType.THIRD_PERSON_BACK)); ticks(5); shot("light-on");
+        clientDo(() -> yoyo.moto.MotoConfig.local.v[14] = 0); ticks(20);
+        check("關掉大燈就全暗", lamps() == 0 && blockLight(0.5, G + 1, 8.5) == 0, lamps() + " " + blockLight(0.5, G + 1, 8.5)); shot("light-off");
+        clientDo(() -> { yoyo.moto.MotoConfig.local.v[14] = 1; mc.options.setCameraType(CameraType.FIRST_PERSON); }); ticks(10);
+        fill(-3, G, 14, 3, G + 4, 14, Blocks.STONE); ticks(10);
+        double[] on = {0}, off = {0};
+        for (int i = 0; i < 3; i++) for (boolean lamp : new boolean[]{true, false}) {
+            fill(-3, G, 14, 3, G + 4, 14, Blocks.AIR); mountAt(0.5, G, 0.5, 0); clientDo(() -> yoyo.moto.MotoConfig.local.v[14] = lamp ? 1 : 0);
+            held.add(mc.options.keyUp); ticks(30); double ms = fps(4000); (lamp ? on : off)[0] += ms / 3;
+            if (lamp) { int n = lamps(); if (n != 1) check("騎過去後面不留燈", false, n); }
+            held.clear(); releaseKeys(); ticks(15);
+        }
+        check("一路騎過去，永遠只有一盞燈", true, "");
+        info("夜騎每格毫秒 開燈 / 關燈：" + f(on[0]) + " / " + f(off[0]) + "，差 " + f((on[0] - off[0]) / on[0] * 100) + "%");
+        clientDo(() -> yoyo.moto.MotoConfig.local.v[14] = 1); ticks(10);
+        dismount(); ticks(10); check("下車後燈收掉", lamps() == 0, lamps());
+        // 白天的隧道
+        cmd("time set noon"); fill(-4, G, 0, 4, G + 5, 40, Blocks.STONE); fill(-2, G, 0, 2, G + 3, 40, Blocks.AIR); ticks(20);
+        mountAt(0.5, G, 20.5, 0); ticks(20);
+        check("白天在隧道裡會亮", lamps() == 1 && blockLight(0.5, G + 1, 28.5) >= 13, lamps() + " " + blockLight(0.5, G + 1, 28.5));
+        dismount();
     }
 }

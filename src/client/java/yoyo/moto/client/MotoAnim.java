@@ -86,6 +86,8 @@ public class MotoAnim {
         e.wideCulling = !trail.isEmpty();
     }
 
+    boolean hasTrail() { return !trail.isEmpty(); }
+
     /** 尾燈光軌：方塊風的實心色帶，越舊越細越淡。 */
     void drawTrail(MotoEntity e, float dt, PoseStack ps, VertexConsumer vc, int rgb) {
         double ox = Mth.lerp(dt, e.xo, e.getX()), oy = Mth.lerp(dt, e.yo, e.getY()), oz = Mth.lerp(dt, e.zo, e.getZ());

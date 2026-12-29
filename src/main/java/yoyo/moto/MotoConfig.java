@@ -27,7 +27,24 @@ public class MotoConfig {
         {"滿油里程", 10000.0, 100.0, 1000000.0, "加滿一次能跑幾格。調高更省油；調低要更常加油。"},
         {"氮氣耗油", 50.0, 0.0, 10000.0, "噴一次氮氣多扣幾格的油。調高噴氮氣更傷油；調到 0 噴氮氣不多扣。"},
         {"配方模式", 0.0, 0.0, 2.0, "「自動」是有裝 Create 就用 Create 配方，沒裝就用原版；也可以指定「Create」或「原版」。改完要用 /reload 才會換配方。", new String[]{"自動", "Create", "原版"}},
+        {"開啟大燈", 1.0, 0.0, 1.0, "true 是天黑或在洞穴裡騎車時會照亮前方；false 是關掉，比較省效能。只影響自己的畫面。", BOOL},
     };
+
+    /** 設定畫面的拉桿：最大值和每一格多少，順序跟上面一樣。設定檔可以填到更大。 */
+    private static final double[][] SLIDER = {{40, 0.5}, {4, 0.1}, {10, 0.1}, {60, 0.5}, {32, 1}, {24, 1}, {30, 0.5}, {128, 1}, {2, 0.05}, {2, 0.05},
+        {1, 1}, {50100, 500}, {1000, 10}, {2, 1}, {1, 1}};
+    /** 只影響自己畫面和聲音的設定，不歸伺服器管。 */
+    public static boolean isClient(int i) { return i == 8 || i == 9 || i == 14; }
+    public static int count() { return DEFS.length; }
+    public static String name(int i) { return (String) DEFS[i][0]; }
+    public static double min(int i) { return (double) DEFS[i][2]; }
+    public static double sliderMax(int i) { return SLIDER[i][0]; }
+    public static double step(int i) { return SLIDER[i][1]; }
+    public static String[] labels(int i) { String[] o = options(i); return o == BOOL ? new String[]{"關", "開"} : o; }
+    public static String help(int i) {
+        String s = (String) DEFS[i][4];
+        return s.replace("true 是", "開：").replace("false 是", "關：").replace("改完要用 /reload 才會換配方。", "存檔後會自動重新載入配方。");
+    }
 
     /** 本機設定檔的內容。 */
     public static MotoConfig local = new MotoConfig();
@@ -53,6 +70,22 @@ public class MotoConfig {
     public double nitroFuel() { return v[12]; }
     /** 0 自動、1 Create、2 原版。 */
     public int recipeMode() { return (int) v[13]; }
+
+    public boolean headlight() { return v[14] > 0.5; }
+
+    /** 從設定畫面改數值並存檔。client 是改自己那幾項，play 是改影響玩法的。看不懂的數字維持原樣。 */
+    public static synchronized void update(double[] in, boolean client, boolean play) {
+        MotoConfig c = new MotoConfig();
+        for (int i = 0; i < c.v.length; i++) {
+            boolean take = (isClient(i) ? client : play) && i < in.length && !Double.isNaN(in[i]);
+            c.v[i] = take ? Math.max(min(i), Math.min((double) DEFS[i][3], in[i])) : local.v[i];
+            if (options(i) != null) c.v[i] = Math.rint(c.v[i]);
+        }
+        try { c.save(); } catch (Exception e) { Moto.LOG.warn("設定檔存不進去，這次只在遊戲裡生效：{}", e.toString()); }
+        boolean shared = active == local;
+        local = c;
+        if (shared) active = c;
+    }
 
     private static String[] options(int i) { return DEFS[i].length > 5 ? (String[]) DEFS[i][5] : null; }
     private static String show(int i, double d) {
@@ -110,7 +143,7 @@ public class MotoConfig {
     public void write(FriendlyByteBuf b) { for (double d : v) b.writeDouble(d); }
     public static MotoConfig read(FriendlyByteBuf b) {
         MotoConfig c = new MotoConfig();
-        for (int i = 0; i < c.v.length; i++) c.v[i] = b.readDouble();
+        for (int i = 0; i < c.v.length && b.readableBytes() >= 8; i++) c.v[i] = b.readDouble();
         return c;
     }
 }

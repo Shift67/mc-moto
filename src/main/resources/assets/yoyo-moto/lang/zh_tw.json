@@ -35,5 +35,11 @@
   "block.yoyo-moto.lava_road": "熔岩路面",
   "msg.yoyo-moto.lava_done": "機車可以騎在岩漿上了，人車都防火",
   "msg.yoyo-moto.lava_already": "這台車已經有熔岩核心了",
-  "msg.yoyo-moto.lava_needs_sea": "要先裝渡海核心"
+  "msg.yoyo-moto.lava_needs_sea": "要先裝渡海核心",
+  "key.categories.yoyo-moto": "McMotor",
+  "key.yoyo-moto.horn": "按喇叭",
+  "key.yoyo-moto.settings": "開啟設定",
+  "screen.yoyo-moto.settings": "McMotor 設定",
+  "screen.yoyo-moto.save": "儲存",
+  "screen.yoyo-moto.locked": "由伺服器管理員決定，你不能改"
 }

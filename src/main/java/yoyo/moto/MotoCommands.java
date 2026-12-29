@@ -26,7 +26,7 @@ public class MotoCommands {
     }
 
     /** 單人世界沒開作弊也要能重新載入。 */
-    private static boolean canReload(CommandSourceStack s) {
+    static boolean canReload(CommandSourceStack s) {
         return s.hasPermission(2) || s.getPlayer() != null && s.getServer().isSingleplayerOwner(s.getPlayer().getGameProfile());
     }
 

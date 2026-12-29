@@ -12,6 +12,7 @@
   "mixins": ["yoyo-moto.mixins.json", { "config": "yoyo-moto.client.mixins.json", "environment": "client" }],
   "entrypoints": {
     "main": ["yoyo.moto.Moto"],
+    "modmenu": ["yoyo.moto.client.ModMenuHook"],
     "client": ["yoyo.moto.client.MotoClient"]
   },
   "depends": {

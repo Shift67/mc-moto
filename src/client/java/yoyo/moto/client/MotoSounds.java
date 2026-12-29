@@ -26,7 +26,7 @@ import java.util.concurrent.CompletableFuture;
 public class MotoSounds {
     private static final int RATE = 22050;
     private static final SoundEvent EVENT = SoundEvent.createVariableRangeEvent(Moto.id("synth"));
-    static final short[] ENGINE = engine(), NITRO = nitro(), READY = ready(), STORE = sweep(620, 180, 0.32), SUMMON = sweep(180, 700, 0.38);
+    static final short[] ENGINE = engine(), NITRO = nitro(), READY = ready(), HORN = horn(), STORE = sweep(620, 180, 0.32), SUMMON = sweep(180, 700, 0.38);
 
     // ------------------------------------------------------------ 合成
 
@@ -73,6 +73,18 @@ public class MotoSounds {
             a[i] = Math.sin(2 * Math.PI * f * t) * Math.exp(-u * 18) * Math.min(1, u * 400);
         }
         return pcm(a, 0.4);
+    }
+
+    /** 兩個音疊在一起的短喇叭聲。 */
+    private static short[] horn() {
+        int n = (int) (RATE * 0.38);
+        double[] a = new double[n];
+        for (int i = 0; i < n; i++) {
+            double t = (double) i / RATE, env = Math.min(1, t * 90) * Math.min(1, (0.38 - t) * 22);
+            for (double f : new double[]{415, 523}) for (int h = 1; h <= 7; h++) a[i] += Math.sin(2 * Math.PI * f * h * t) / (h * 0.8 + 0.6);
+            a[i] = env * Math.tanh(a[i] * 1.1);
+        }
+        return pcm(a, 0.6);
     }
 
     private static short[] sweep(double f0, double f1, double sec) {
@@ -168,6 +180,7 @@ public class MotoSounds {
         if (kind == Moto.FX_STORE) at(STORE, 0.7f, x, y, z);
         else if (kind == Moto.FX_SUMMON) at(SUMMON, 0.7f, x, y, z);
         else if (kind == Moto.FX_NITRO) at(NITRO, 0.9f, x, y, z);
+        else if (kind == Moto.FX_HORN) at(HORN, 1f, x, y, z);
     }
 
     /** 測試用：確認聲音系統有接受。 */

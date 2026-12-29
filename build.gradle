@@ -27,7 +27,13 @@ loom {
         }
     }
 }
+repositories {
+    maven { url = 'https://maven.terraformersmc.com/releases/'; content { includeGroup 'com.terraformersmc' } }
+}
 dependencies {
+    // 只用來編譯設定畫面的入口，沒裝 Mod Menu 也能玩
+    modClientCompileOnly("com.terraformersmc:modmenu:${project.modmenu_version}") { transitive = false }
+    modLocalRuntime("com.terraformersmc:modmenu:${project.modmenu_version}") { transitive = false } // 只在測試環境裡
     minecraft "com.mojang:minecraft:${project.minecraft_version}"
     mappings loom.officialMojangMappings()
     modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"

@@ -130,6 +130,14 @@ public class MotoEntity extends Entity {
         return s.peek(owner);
     }
 
+    private long hornAt;
+    void serverHorn(ServerPlayer p) {
+        // 少算兩刻，網路時快時慢才不會吃掉正常的按法
+        if (level().getGameTime() - hornAt < Moto.HORN_TICKS - 2) return;
+        hornAt = level().getGameTime();
+        Moto.fx(Moto.FX_HORN, this, p);
+    }
+
     void serverNitro() {
         MotoConfig c = MotoConfig.local;
         MotoState.Data d = data();

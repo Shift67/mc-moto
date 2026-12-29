@@ -6,7 +6,8 @@
     "KeyboardInputMixin",
     "PlayerFovMixin",
     "RiderPoseMixin",
-    "RiderLeanMixin"
+    "RiderLeanMixin",
+    "RenderSystemAccessor"
   ],
   "injectors": {
     "defaultRequire": 1

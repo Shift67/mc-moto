@@ -6,6 +6,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexBuffer;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.texture.OverlayTexture;
@@ -29,8 +30,9 @@ public class MotoMesh {
     /** 前後輪軸心，單位是 1/16 格。 */
     static final float FRONT_X = 13.6f, REAR_X = -12.6f, AXLE_Y = 5.6f;
 
-    private static final int STRIDE = 24;
+    static final int STRIDE = 24;
     private final float[][] parts = new float[6][];
+    private final VertexBuffer[] gpu = new VertexBuffer[6];
     public int quads;
 
     private static class Box {
@@ -129,7 +131,21 @@ public class MotoMesh {
         out.add(q);
     }
 
+    /** 大燈、儀表、尾燈、升級部件不受環境亮度影響。 */
+    static boolean glows(int tile) { return tile == 16 || tile == 18 || tile == 21 || tile == PIN_SEA || tile == PIN_LAVA; }
+    static float pinU(int pin) { return (pin % 8 - PIN) / 8f; }
+    static float pinV(int pin) { return pin / 8 / 4f; }
+
+    /** vc 是 null 就用顯示卡裡的模型畫。 */
     void draw(int part, PoseStack.Pose pose, VertexConsumer vc, int light, int paint, int paint2, int pin) {
+        if (vc != null) { drawCpu(part, pose, vc, light, paint, paint2, pin); return; }
+        MotoGpu.draw(gpu[part], pose, pin);
+    }
+
+    void upload() { for (int i = 0; i < gpu.length; i++) if (gpu[i] == null) gpu[i] = MotoGpu.upload(parts[i]); }
+    void close() { for (VertexBuffer v : gpu) if (v != null) v.close(); }
+
+    private void drawCpu(int part, PoseStack.Pose pose, VertexConsumer vc, int light, int paint, int paint2, int pin) {
         float[] a = parts[part];
         Matrix4f m = pose.pose();
         Vector3f p = new Vector3f(), n = new Vector3f();
@@ -138,8 +154,8 @@ public class MotoMesh {
         for (int i = 0; i < a.length; i += STRIDE) {
             int tile = (int) a[i + 23];
             int rgb = tile == 0 ? paint : tile == 1 ? paint2 : 0xffffff;
-            int lit = tile == 16 || tile == 18 || tile == 21 || tile == 24 || tile == 26 || tile == PIN && pin != PIN ? LightTexture.FULL_BRIGHT : light; // 大燈、儀表、尾燈、升級部件
-            float du = tile == PIN ? (pin % 8 - PIN) / 8f : 0, dv = tile == PIN ? pin / 8 / 4f : 0;
+            int lit = glows(tile) || tile == PIN && pin != PIN ? LightTexture.FULL_BRIGHT : light;
+            float du = tile == PIN ? pinU(pin) : 0, dv = tile == PIN ? pinV(pin) : 0;
             float r = (rgb >> 16 & 255) / 255f, g = (rgb >> 8 & 255) / 255f, b = (rgb & 255) / 255f;
             n.set(a[i + 20], a[i + 21], a[i + 22]).mul(pose.normal());
             if (cull && m.transformPosition(a[i], a[i + 1], a[i + 2], p).dot(n) >= 0) continue;
