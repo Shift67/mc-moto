@@ -10,10 +10,10 @@
 3. 到[下載頁](https://github.com/Shift67/mc-moto/releases/latest)下載 `mcmotor-fabric-1.20.1-版本.jar`。
 4. 關掉遊戲，兩個 jar 都放進 `mods` 資料夾，再開遊戲。
 
-不用裝 Create。有裝的話，預設會改用 Create 的配方。
+不用裝 Create。有裝的話，預設會改用 Create 的配方。Create 0.5.1-j 需要 Fabric Loader 0.16.3 以上。
 
 ## 怎麼玩
-- 做零件，組裝成「機車」，拿著按右鍵就永久綁定，並得到一把鑰匙
+- 先做金屬板、鋼管、烤漆板這些材料，再做零件，最後組裝成「機車」，拿著按右鍵就永久綁定，並得到一把鑰匙
 - 鑰匙右鍵：叫車、收車。空白鍵：氮氣。潛行鍵：下車
 - 拿染料對車右鍵換色，拿滿油罐對車右鍵加油
 - H 鍵：喇叭。天黑時大燈會自動照亮前方
@@ -26,6 +26,10 @@
 不用 Create 時的合成表：
 
 ![合成表](docs/img/recipes.png)
+
+用 Create 時的合成表（引擎要用 5x5 動力合成器，其他用一般工作台）：
+
+![Create 合成表](docs/img/recipes-create.png)
 
 ![升級外觀](docs/img/upgrades.png)
 ![渡海](docs/img/sea.png)
@@ -48,4 +52,4 @@
 ## 程式怎麼分
 - `core/`：物理、氮氣、燃油的計算，不碰 Minecraft 類別，移植時直接搬
 - `src/main`：伺服器端。`src/client`：畫面、按鍵、聲音。`src/testmod`：自動驗收，不會進 jar
-- `tools/make_*.py`：貼圖、圖示、配方都由這幾支產生，要改就改這裡再重跑
+- `tools/make_*.py`：貼圖、圖示、配方都由這幾支產生，要改就改這裡再重跑。合成表圖先跑 `tools/run_test.sh guide`，再用 `make_recipe_sheet.py` 拼

@@ -995,9 +995,10 @@ class Scenarios {
         for (String x : ((cr ? "" : "*metal_sheet ") + "*steel_tube *painted_panel black_leather spring shock_absorber *gear spark_plug radiator engine_piston *cylinder *crankshaft *gearbox *ignition *crankcase *engine *muffler exhaust wheel frame *brake_disc *handlebar *front_fork *fuel_tank *headlight fairing *seat moto moto_key *fuel_can_empty fuel_can_full *sea_core lava_core").split(" ")) order.add(x.replace("*", m));
         for (int i = 0; i * 9 < order.size(); i++) { int n = i; clientDo(() -> mc.setScreen(new RecipeSheet(order.subList(n * 9, Math.min(order.size(), n * 9 + 9))))); ticks(4); shot("recipes-" + (cr ? "create-" : "") + i); }
         clientDo(() -> mc.setScreen(null));
-        int all = server(p -> (int) srv().getRecipeManager().getRecipes().stream().filter(r -> r.getId().getNamespace().equals("yoyo-moto")).count());
+        // 5x5 引擎是動力合成器的配方，Create 標成特殊配方，原版配方書本來就不收
+        int all = server(p -> (int) srv().getRecipeManager().getRecipes().stream().filter(r -> r.getId().getNamespace().equals("yoyo-moto") && !r.isSpecial()).count());
         int known = client(() -> (int) mc.level.getRecipeManager().getRecipes().stream().filter(r -> r.getId().getNamespace().equals("yoyo-moto") && mc.player.getRecipeBook().contains(r)).count());
-        check("機車的配方一開始就在配方書裡", known == all && all == (cr ? 32 : 33), known + "/" + all);
+        check("機車的配方一開始就在配方書裡", known == all && all == (cr ? 31 : 33), known + "/" + all);
         // 每個物品都有說明，不會太寬
         List<String> bad = client(() -> { List<String> l = new ArrayList<>(); for (var it : net.minecraft.core.registries.BuiltInRegistries.ITEM) { var id = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(it);
             if (!id.getNamespace().equals("yoyo-moto") || it instanceof net.minecraft.world.item.BlockItem) continue;
@@ -1017,8 +1018,10 @@ class Scenarios {
         clientDo(() -> yoyo.moto.client.TestAccess.setAndSave(13, 2)); ticks(60);
         String file = java.nio.file.Files.readString(net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir().resolve("yoyo-moto.json5"));
         check("關掉 Create 材料會存成「原版」", file.contains("\"配方模式\": \"原版\""), "");
-        int k2 = client(() -> (int) mc.level.getRecipeManager().getRecipes().stream().filter(r -> r.getId().getNamespace().equals("yoyo-moto") && mc.player.getRecipeBook().contains(r)).count());
-        check("換模式後配方書跟著換", k2 == all, k2);
+        int k2 = 0, waited = 0; // 裝很多模組時重新載入比較久，等它好
+        for (; waited < 40 && k2 != 33; waited++) { ticks(20); k2 = client(() -> (int) mc.level.getRecipeManager().getRecipes().stream().filter(r -> r.getId().getNamespace().equals("yoyo-moto") && mc.player.getRecipeBook().contains(r)).count()); }
+        List<String> left = client(() -> mc.level.getRecipeManager().getRecipes().stream().map(r -> r.getId()).filter(r -> r.getNamespace().equals("yoyo-moto") && r.getPath().startsWith("create/")).map(Object::toString).toList());
+        check("換模式後配方書跟著換", k2 == 33 && left.isEmpty(), k2 + " 個，等了 " + (waited + 3) + " 秒，殘留 " + left);
         // 物品說明的樣子
         clientDo(() -> mc.setScreen(new net.minecraft.client.gui.screens.Screen(net.minecraft.network.chat.Component.empty()) {
             @Override public void render(net.minecraft.client.gui.GuiGraphics g, int x, int y, float dt) {
