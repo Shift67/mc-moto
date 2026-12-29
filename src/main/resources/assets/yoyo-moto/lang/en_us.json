@@ -1,0 +1,7 @@
+{
+  "item.yoyo-moto.moto_key": "機車鑰匙",
+  "entity.yoyo-moto.moto": "機車",
+  "msg.yoyo-moto.stored": "機車收起來了",
+  "msg.yoyo-moto.no_space": "腳下空間不夠，換個寬一點的地方",
+  "msg.yoyo-moto.not_yours": "這不是你的機車"
+}

@@ -1,0 +1,36 @@
+package yoyo.moto.client;
+
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry;
+import net.fabricmc.fabric.api.resource.ResourceManagerHelper;
+import net.fabricmc.fabric.api.resource.SimpleSynchronousResourceReloadListener;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.packs.PackType;
+import net.minecraft.server.packs.resources.ResourceManager;
+import yoyo.moto.Moto;
+import yoyo.moto.MotoConfig;
+
+import java.io.Reader;
+
+public class MotoClient implements ClientModInitializer {
+    @Override public void onInitializeClient() {
+        EntityRendererRegistry.register(Moto.MOTO, MotoRenderer::new);
+        ResourceManagerHelper.get(PackType.CLIENT_RESOURCES).registerReloadListener(new SimpleSynchronousResourceReloadListener() {
+            @Override public ResourceLocation getFabricId() { return Moto.id("mesh"); }
+            @Override public void onResourceManagerReload(ResourceManager rm) {
+                try (Reader in = rm.openAsReader(Moto.id("yoyo-moto-model.json"))) {
+                    long t = System.nanoTime();
+                    MotoRenderer.mesh = MotoMesh.bake(in);
+                    Moto.LOG.info("機車模型合併完成：{} 面，{} 毫秒", MotoRenderer.mesh.quads, (System.nanoTime() - t) / 1000000);
+                } catch (Exception e) { Moto.LOG.error("機車模型讀取失敗", e); }
+            }
+        });
+        ClientPlayNetworking.registerGlobalReceiver(Moto.PKT_CONFIG, (mc, h, buf, sender) -> {
+            MotoConfig c = MotoConfig.read(buf);
+            mc.execute(() -> MotoConfig.active = mc.hasSingleplayerServer() ? MotoConfig.local : c);
+        });
+        ClientPlayConnectionEvents.DISCONNECT.register((h, mc) -> MotoConfig.active = MotoConfig.local);
+    }
+}

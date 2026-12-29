@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "id": "yoyo-moto",
+  "version": "${version}",
+  "name": "yoyo-moto 隨行機車",
+  "description": "一台永遠屬於我、隨叫隨到、什麼地形都不用停下來的紅色跑車。\n\nby 大鼻子哥布林\n輸入 /moto version 看版本和更新紀錄。",
+  "authors": ["大鼻子哥布林"],
+  "license": "All-Rights-Reserved",
+  "environment": "*",
+  "entrypoints": {
+    "main": ["yoyo.moto.Moto"],
+    "client": ["yoyo.moto.client.MotoClient"]
+  },
+  "depends": {
+    "fabricloader": ">=0.15.0",
+    "fabric-api": "*",
+    "minecraft": "1.20.1",
+    "java": ">=17"
+  }
+}

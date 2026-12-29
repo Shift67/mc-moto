@@ -1,0 +1,93 @@
+package yoyo.moto;
+
+import net.fabricmc.api.ModInitializer;
+import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents;
+import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.fabricmc.fabric.api.object.builder.v1.entity.FabricEntityTypeBuilder;
+import net.minecraft.core.Registry;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.DamageTypeTags;
+import net.minecraft.world.entity.EntityDimensions;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.MobCategory;
+import net.minecraft.world.item.CreativeModeTabs;
+import net.minecraft.world.item.Item;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+public class Moto implements ModInitializer {
+    public static final String ID = "yoyo-moto";
+    public static final Logger LOG = LoggerFactory.getLogger(ID);
+    public static ResourceLocation id(String p) { return new ResourceLocation(ID, p); }
+
+    public static final EntityType<MotoEntity> MOTO = Registry.register(BuiltInRegistries.ENTITY_TYPE, id("moto"),
+        FabricEntityTypeBuilder.<MotoEntity>create(MobCategory.MISC, MotoEntity::new)
+            .dimensions(EntityDimensions.scalable(MotoEntity.WIDTH, MotoEntity.HEIGHT))
+            .fireImmune().trackRangeChunks(10).trackedUpdateRate(2).build());
+    public static final Item KEY = Registry.register(BuiltInRegistries.ITEM, id("moto_key"),
+        new MotoKeyItem(new Item.Properties().stacksTo(1)));
+
+    public static final ResourceLocation PKT_CONFIG = id("config");
+
+    /** 在半空下車的人，落地前不受摔落傷害。 */
+    public static final Map<UUID, Integer> SAFE_FALL = new HashMap<>();
+    private static final List<MotoEntity> LOADED = new ArrayList<>();
+
+    @Override public void onInitialize() {
+        MotoConfig.load();
+        ItemGroupEvents.modifyEntriesEvent(CreativeModeTabs.TOOLS_AND_UTILITIES).register(e -> e.accept(KEY));
+        MotoCommands.register();
+
+        ServerEntityEvents.ENTITY_LOAD.register((e, l) -> { if (e instanceof MotoEntity m) LOADED.add(m); });
+        ServerTickEvents.END_SERVER_TICK.register(s -> {
+            if (!LOADED.isEmpty()) {
+                List<MotoEntity> list = new ArrayList<>(LOADED);
+                LOADED.clear();
+                list.forEach(MotoEntity::discardIfStale);
+            }
+            // 值是「還要保護幾刻」：在空中一直補滿，落地後再多保護 20 刻，伺服器卡頓也不會漏掉
+            SAFE_FALL.entrySet().removeIf(en -> {
+                ServerPlayer p = s.getPlayerList().getPlayer(en.getKey());
+                if (p == null || p.isPassenger()) return true;
+                p.resetFallDistance();
+                if (!p.onGround() && !p.isInWater() && !p.getAbilities().flying) en.setValue(20);
+                return en.setValue(en.getValue() - 1) <= 0;
+            });
+        });
+        ServerLivingEntityEvents.ALLOW_DAMAGE.register((e, src, amount) -> !(src.is(DamageTypeTags.IS_FALL)
+            && (e.getVehicle() instanceof MotoEntity || SAFE_FALL.containsKey(e.getUUID()))));
+        ServerPlayConnectionEvents.JOIN.register((h, sender, s) -> sendConfig(h.player));
+        ServerLifecycleEvents.SERVER_STOPPED.register(s -> { LOADED.clear(); SAFE_FALL.clear(); });
+    }
+
+    public static void sendConfig(ServerPlayer p) {
+        FriendlyByteBuf b = PacketByteBufs.create();
+        MotoConfig.local.write(b);
+        ServerPlayNetworking.send(p, PKT_CONFIG, b);
+    }
+
+    /** 找到目前載入中的那一台，沒載入或收起來了就是 null。 */
+    public static MotoEntity findActive(MinecraftServer s, MotoState.Data d) {
+        if (d == null || d.active == null) return null;
+        for (ServerLevel l : s.getAllLevels())
+            if (l.getEntity(d.active) instanceof MotoEntity m && !m.isRemoved()) return m;
+        return null;
+    }
+}

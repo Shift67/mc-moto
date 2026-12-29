@@ -1,0 +1,306 @@
+package yoyo.moto;
+
+import yoyo.moto.core.MotoPhysics;
+import yoyo.moto.core.Terrain;
+import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.network.syncher.EntityDataSerializers;
+import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.Mth;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.*;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.material.PushReaction;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.VoxelShape;
+
+import java.util.List;
+import java.util.UUID;
+
+public class MotoEntity extends Entity {
+    public static final float WIDTH = 0.9f, HEIGHT = 1.2f, RIDDEN_HEIGHT = (float) MotoPhysics.RIDDEN_HEIGHT, PARKED_WIDTH = 1.7f;
+
+    private static final EntityDataAccessor<Boolean> PARKED = SynchedEntityData.defineId(MotoEntity.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<Float> PARK_YAW = SynchedEntityData.defineId(MotoEntity.class, EntityDataSerializers.FLOAT);
+    private static final EntityDataAccessor<Integer> COLOR = SynchedEntityData.defineId(MotoEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Boolean> SEA = SynchedEntityData.defineId(MotoEntity.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<Boolean> LAVA = SynchedEntityData.defineId(MotoEntity.class, EntityDataSerializers.BOOLEAN);
+
+    private UUID owner;
+
+    /** 物理狀態，只有真正在開車的那一端（騎的人的客戶端）會用到。 */
+    public final MotoPhysics phys = new MotoPhysics();
+
+    // 看別人騎或停著時的位置內插
+    private int lerpSteps;
+    private double lerpX, lerpY, lerpZ;
+    private float lerpYaw;
+
+    public MotoEntity(EntityType<? extends MotoEntity> type, Level level) {
+        super(type, level);
+        blocksBuilding = false;
+    }
+
+    @Override protected void defineSynchedData() {
+        entityData.define(PARKED, false);
+        entityData.define(PARK_YAW, 0f);
+        entityData.define(COLOR, 14);
+        entityData.define(SEA, false);
+        entityData.define(LAVA, false);
+    }
+
+    public void setup(Player p, MotoState.Data d) {
+        owner = p.getUUID();
+        moveTo(p.getX(), p.getY(), p.getZ(), p.getYRot(), 0);
+        apply(d);
+    }
+
+    /** 把世界存檔裡的顏色和升級套到這台實體上。 */
+    public void apply(MotoState.Data d) {
+        entityData.set(COLOR, d.color);
+        entityData.set(SEA, d.sea);
+        entityData.set(LAVA, d.lava);
+    }
+
+    public UUID owner() { return owner; }
+    public int color() { return entityData.get(COLOR); }
+    public boolean hasSea() { return entityData.get(SEA); }
+    public boolean hasLava() { return entityData.get(LAVA); }
+    public boolean isParked() { return entityData.get(PARKED); }
+
+    private AABB riddenBox(double x, double y, double z) {
+        double r = WIDTH / 2;
+        return new AABB(x - r, y, z - r, x + r, y + RIDDEN_HEIGHT, z + r);
+    }
+
+    /** 叫出來的位置放不放得下人和車。 */
+    public boolean fits() { return level().noCollision(this, riddenBox(getX(), getY(), getZ()).deflate(1e-3)); }
+
+    public void vanish() {
+        ejectPassengers();
+        discard();
+    }
+
+    /** 世界存檔裡登記的不是我，就代表我是舊的那台，消失。 */
+    public void discardIfStale() {
+        if (level().isClientSide || isRemoved()) return;
+        MotoState.Data d = MotoState.get(level().getServer()).peek(owner);
+        if (d == null || !getUUID().equals(d.active)) vanish();
+    }
+
+    // ---------------------------------------------------------------- 每一刻
+
+    @Override public void tick() {
+        super.tick();
+        if (!level().isClientSide && tickCount % 20 == 1) {
+            discardIfStale();
+            if (isRemoved()) return;
+        }
+        if (isVehicle()) {
+            if (isControlledByLocalInstance()) {
+                lerpSteps = 0;
+                syncPacketPositionCodec(getX(), getY(), getZ());
+                drive(getControllingPassenger());
+            } else lerpTick();
+        } else if (level().isClientSide) {
+            lerpTick();
+        } else if (!isParked()) settle();
+        setDeltaMovement(Vec3.ZERO);
+        clearFire();
+        fallDistance = 0;
+    }
+
+    private void lerpTick() {
+        if (lerpSteps > 0) {
+            double k = 1.0 / lerpSteps;
+            setPos(getX() + (lerpX - getX()) * k, getY() + (lerpY - getY()) * k, getZ() + (lerpZ - getZ()) * k);
+            setYRot(getYRot() + (float) (Mth.wrapDegrees(lerpYaw - getYRot()) * k));
+            lerpSteps--;
+        } else if (isParked()) setYRot(entityData.get(PARK_YAW));
+    }
+
+    @Override public void lerpTo(double x, double y, double z, float yaw, float pitch, int steps, boolean teleport) {
+        lerpX = x; lerpY = y; lerpZ = z;
+        lerpYaw = isParked() ? entityData.get(PARK_YAW) : yaw; // 封包裡的角度會被四捨五入，停好的車用精確值
+        lerpSteps = Math.max(steps, 3);
+    }
+
+    /** 沒人騎時由伺服器負責：先落地，再永遠定住。 */
+    private void settle() {
+        phys.speed = 0;
+        phys.step(terrain, getYRot(), 0);
+        if (onGround() || phys.onLiquid || getY() < level().getMinBuildHeight() - 40) {
+            entityData.set(PARK_YAW, getYRot());
+            entityData.set(PARKED, true);
+        }
+    }
+
+    // ---------------------------------------------------------------- 騎乘
+
+    private void drive(LivingEntity rider) {
+        MotoConfig cfg = MotoConfig.active;
+        double drag = isInWater() || isInLava() ? 0.35 : 1;
+        setYRot(getYRot() + phys.control(Math.signum(rider.zza), Math.signum(rider.xxa), cfg.maxSpeed(), 1, drag));
+        phys.step(terrain, getYRot(), cfg.climb());
+    }
+
+    /** 把 Minecraft 的世界轉成物理看得懂的樣子。 */
+    private final Terrain terrain = new Terrain() {
+        @Override public double x() { return getX(); }
+        @Override public double y() { return getY(); }
+        @Override public double z() { return getZ(); }
+        @Override public boolean onGround() { return MotoEntity.this.onGround(); }
+        @Override public double topOf(double x, double y, double z) {
+            AABB box = riddenBox(x, y, z).deflate(1e-3);
+            double top = Double.NEGATIVE_INFINITY;
+            for (VoxelShape shape : level().getBlockCollisions(MotoEntity.this, box))
+                for (AABB a : shape.toAabbs())
+                    if (a.intersects(box)) top = Math.max(top, a.maxY);
+            return top;
+        }
+        @Override public boolean free(double x, double y0, double z, double y1) {
+            return level().noCollision(MotoEntity.this, riddenBox(x, y0, z).setMaxY(y1).deflate(1e-3));
+        }
+        @Override public double liquidSurface(double x, double y0, double y1, double z) { return Double.NEGATIVE_INFINITY; }
+        @Override public void move(double dx, double dy, double dz, double nx, double nz) {
+            Vec3 want = new Vec3(dx, dy, dz);
+            if (nx != 0 || nz != 0) {
+                Vec3 c = collideBoundingBox(MotoEntity.this, want, getBoundingBox().move(nx, 0, nz).deflate(0.15, 0, 0.15), level(), List.of());
+                want = new Vec3(c.x, dy, c.z);
+            }
+            MotoEntity.this.move(MoverType.SELF, want);
+        }
+    };
+
+    // ---------------------------------------------------------------- 上下車
+
+    @Override public InteractionResult interact(Player p, InteractionHand hand) {
+        if (p.isSecondaryUseActive()) return InteractionResult.PASS;
+        if (p.getItemInHand(hand).is(Moto.KEY)) return InteractionResult.PASS; // 交給鑰匙自己處理
+        if (level().isClientSide) return InteractionResult.SUCCESS;
+        if (!p.getUUID().equals(owner)) {
+            p.displayClientMessage(Component.translatable("msg.yoyo-moto.not_yours"), true);
+            return InteractionResult.CONSUME;
+        }
+        return p.startRiding(this) ? InteractionResult.CONSUME : InteractionResult.PASS;
+    }
+
+    @Override protected boolean canAddPassenger(Entity e) { return !isVehicle() && e instanceof Player && e.getUUID().equals(owner); }
+
+    @Override protected void addPassenger(Entity e) {
+        super.addPassenger(e);
+        phys.reset(getY());
+        if (!level().isClientSide) entityData.set(PARKED, false);
+        refreshDimensions();
+    }
+
+    @Override protected void removePassenger(Entity e) {
+        super.removePassenger(e);
+        phys.reset(getY());
+        setOnGround(false);
+        refreshDimensions();
+        if (!level().isClientSide && e instanceof ServerPlayer p && level().noCollision(this, getBoundingBox().move(0, -0.2, 0)))
+            Moto.SAFE_FALL.put(p.getUUID(), 20);
+    }
+
+    @Override public LivingEntity getControllingPassenger() { return getFirstPassenger() instanceof LivingEntity l ? l : null; }
+
+    @Override public double getPassengersRidingOffset() { return 0.6; } // 玩家自己會再低 0.35
+
+    @Override protected void positionRider(Entity e, MoveFunction f) {
+        if (!hasPassenger(e)) return;
+        double rad = Math.toRadians(getYRot()), back = -0.25;
+        f.accept(e, getX() - Math.sin(rad) * back, getY() + getPassengersRidingOffset() + e.getMyRidingOffset(), getZ() + Math.cos(rad) * back);
+        e.fallDistance = 0;
+        if (e instanceof Player p && p.isLocalPlayer()) {
+            e.setYRot(e.getYRot() + phys.turn);
+            e.setYHeadRot(e.getYHeadRot() + phys.turn);
+        }
+        clampRider(e);
+    }
+
+    private void clampRider(Entity e) {
+        e.setYBodyRot(getYRot());
+        float off = Mth.wrapDegrees(e.getYRot() - getYRot()), c = Mth.clamp(off, -120, 120);
+        e.yRotO += c - off;
+        e.setYRot(e.getYRot() + c - off);
+        e.setYHeadRot(e.getYRot());
+    }
+    @Override public void onPassengerTurned(Entity e) { clampRider(e); }
+
+    @Override public Vec3 getDismountLocationForPassenger(LivingEntity e) {
+        double rad = Math.toRadians(getYRot()), sx = Math.cos(rad), sz = Math.sin(rad);
+        for (double side : new double[]{0.95, -0.95, 0}) {
+            Vec3 at = new Vec3(getX() + sx * side, getY(), getZ() + sz * side);
+            for (Pose pose : e.getDismountPoses())
+                if (level().noCollision(e, e.getLocalBoundsForPose(pose).move(at).deflate(1e-3))) {
+                    e.setPose(pose);
+                    return at;
+                }
+        }
+        return position();
+    }
+
+    // ---------------------------------------------------------------- 大小：停著時點選範圍大一點，騎著時把人的高度也算進去
+
+    @Override public EntityDimensions getDimensions(Pose pose) {
+        if (isVehicle()) return EntityDimensions.fixed(WIDTH, RIDDEN_HEIGHT);
+        return EntityDimensions.fixed(isParked() ? PARKED_WIDTH : WIDTH, HEIGHT);
+    }
+    @Override public void onSyncedDataUpdated(EntityDataAccessor<?> k) {
+        super.onSyncedDataUpdated(k);
+        if (PARKED.equals(k)) refreshDimensions();
+    }
+
+    // ---------------------------------------------------------------- 什麼都傷不到、推不動
+
+    @Override public boolean hurt(DamageSource s, float a) { return false; }
+    @Override public boolean isInvulnerableTo(DamageSource s) { return true; }
+    @Override public void kill() { }
+    @Override protected void onBelowWorld() { }
+    @Override public boolean ignoreExplosion() { return true; }
+    @Override public PushReaction getPistonPushReaction() { return PushReaction.IGNORE; }
+    @Override public boolean isPushable() { return false; }
+    @Override public boolean isPushedByFluid() { return false; }
+    @Override public void push(Entity e) { }
+    @Override public void push(double x, double y, double z) { }
+    @Override public void onAboveBubbleCol(boolean down) { }
+    @Override public void onInsideBubbleColumn(boolean down) { }
+    @Override public boolean skipAttackInteraction(Entity e) { return true; }
+    @Override public boolean canChangeDimensions() { return false; }
+    @Override public boolean startRiding(Entity e, boolean force) { return false; }
+    @Override public boolean isPickable() { return !isRemoved(); }
+
+    // 花草、蜘蛛網、靈魂沙都不減速，也不踩壞耕地
+    @Override public void makeStuckInBlock(BlockState s, Vec3 m) { }
+    @Override protected float getBlockSpeedFactor() { return 1; }
+    @Override public boolean isSteppingCarefully() { return true; }
+    @Override protected void checkFallDamage(double y, boolean g, BlockState s, BlockPos p) { fallDistance = 0; }
+    @Override public boolean causeFallDamage(float d, float m, DamageSource s) { return false; }
+    @Override protected MovementEmission getMovementEmission() { return MovementEmission.NONE; }
+
+    @Override protected void addAdditionalSaveData(CompoundTag t) {
+        if (owner != null) t.putUUID("Owner", owner);
+        t.putBoolean("Parked", isParked());
+        t.putInt("Color", color());
+        t.putBoolean("Sea", hasSea());
+        t.putBoolean("Lava", hasLava());
+    }
+
+    @Override protected void readAdditionalSaveData(CompoundTag t) {
+        if (t.hasUUID("Owner")) owner = t.getUUID("Owner");
+        entityData.set(PARK_YAW, getYRot());
+        entityData.set(PARKED, t.getBoolean("Parked"));
+        entityData.set(COLOR, t.getInt("Color"));
+        entityData.set(SEA, t.getBoolean("Sea"));
+        entityData.set(LAVA, t.getBoolean("Lava"));
+    }
+}

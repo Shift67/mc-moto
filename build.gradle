@@ -1,0 +1,59 @@
+plugins { id 'fabric-loom' version '1.7.4' }
+version = project.mod_version
+group = 'yoyo'
+base { archivesName = 'yoyo-moto' }
+
+loom {
+    splitEnvironmentSourceSets()
+    mods { 'yoyo-moto' { sourceSet sourceSets.main; sourceSet sourceSets.client } }
+}
+sourceSets {
+    testmod {
+        compileClasspath += main.compileClasspath + client.compileClasspath + main.output + client.output
+        runtimeClasspath += main.runtimeClasspath + client.runtimeClasspath + main.output + client.output
+    }
+}
+loom {
+    mods { 'yoyo-moto-test' { sourceSet sourceSets.testmod } }
+    runs {
+        // 自動測試：gradlew runMotoTest -Pscenario=名稱
+        motoTest {
+            client()
+            name 'Moto Test'
+            source sourceSets.testmod
+            runDir 'run-test'
+            vmArg "-Dmoto.scenario=${project.findProperty('scenario') ?: 'stage1'}"
+            programArgs '--username', 'MotoTester', '--width', '1280', '--height', '720'
+        }
+    }
+}
+dependencies {
+    minecraft "com.mojang:minecraft:${project.minecraft_version}"
+    mappings loom.officialMojangMappings()
+    modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
+    modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
+}
+processResources {
+    inputs.property 'version', project.version
+    filesMatching('fabric.mod.json') { expand 'version': project.version }
+    from('CHANGELOG.md')
+    from('yoyo-moto-model.json') { into 'assets/yoyo-moto' }
+}
+tasks.withType(JavaCompile).configureEach { it.options.release = 17; it.options.encoding = 'UTF-8' }
+java { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
+
+// 把自動測試的啟動參數寫成檔案，讓 tools/run_test.sh 可以同時開好幾個遊戲
+tasks.register('printTestArgs') {
+    dependsOn 'testmodClasses', 'classes', 'clientClasses', 'generateDLIConfig', 'generateLog4jConfig', 'downloadAssets', 'configureClientLaunch'
+    def rt = sourceSets.testmod.runtimeClasspath
+    def out = layout.buildDirectory.file('test-args.txt')
+    doLast {
+        def q = { '"' + it.toString().replace('\\', '/') + '"' }
+        def root = rootDir.toString()
+        out.get().asFile.text = [
+            '-Xmx2G', '-Dfabric.dli.config=' + q(root + '/.gradle/loom-cache/launch.cfg'), '-Dfabric.dli.env=client',
+            '-Dfabric.dli.main=net.fabricmc.loader.impl.launch.knot.KnotClient', '-Dfile.encoding=UTF-8',
+            '-cp', q(rt.files.join(';')), 'net.fabricmc.devlaunchinjector.Main',
+            '--username', 'MotoTester', '--width', '1280', '--height', '720'].join('\n')
+    }
+}

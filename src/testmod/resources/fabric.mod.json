@@ -1,0 +1,2 @@
+{ "schemaVersion": 1, "id": "yoyo-moto-test", "version": "1", "name": "yoyo-moto 自動測試",
+  "entrypoints": { "client": ["yoyo.mototest.MotoTest"] }, "depends": { "yoyo-moto": "*" } }
