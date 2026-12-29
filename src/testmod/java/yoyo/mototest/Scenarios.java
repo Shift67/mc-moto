@@ -293,8 +293,9 @@ class Scenarios {
     // ---------------------------------------------------------------- 配方
 
     static net.minecraft.world.item.crafting.CraftingRecipe find(String id) {
-        for (var x : srv().getRecipeManager().getAllRecipesFor(net.minecraft.world.item.crafting.RecipeType.CRAFTING))
-            if (x.getId().getNamespace().equals("yoyo-moto") && x.getId().getPath().replaceAll(".*/", "").equals(id)) return x;
+        // 5x5 引擎是 Create 自己的配方種類，不在一般工作台那一類裡，所以要找全部
+        for (var x : srv().getRecipeManager().getRecipes())
+            if (x instanceof net.minecraft.world.item.crafting.CraftingRecipe c && x.getId().getNamespace().equals("yoyo-moto") && x.getId().getPath().replaceAll(".*/", "").equals(id)) return c;
         return null;
     }
     static String itemId(net.minecraft.world.item.ItemStack st) { return net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(st.getItem()).toString(); }
