@@ -35,6 +35,7 @@ public class MotoConfig {
         {1, 1}, {50100, 500}, {1000, 10}, {2, 1}, {1, 1}};
     /** 只影響自己畫面和聲音的設定，不歸伺服器管。 */
     public static boolean isClient(int i) { return i == 8 || i == 9 || i == 14; }
+    public static final int RECIPE_MODE = 13;
     public static int count() { return DEFS.length; }
     public static String name(int i) { return (String) DEFS[i][0]; }
     public static double min(int i) { return (double) DEFS[i][2]; }

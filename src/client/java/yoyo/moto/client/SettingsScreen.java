@@ -3,6 +3,7 @@ package yoyo.moto.client;
 import com.mojang.serialization.Codec;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.OptionInstance;
 import net.minecraft.client.gui.GuiGraphics;
@@ -42,8 +43,14 @@ public class SettingsScreen extends Screen {
         String name = MotoConfig.name(i);
         String[] labels = MotoConfig.labels(i);
         OptionInstance.TooltipSupplier<Integer> tip = n -> Tooltip.create(Component.literal(MotoConfig.help(i)));
+        if (i == MotoConfig.RECIPE_MODE) { // 設定檔裡有三種，畫面上只問要不要用 Create 的材料
+            boolean has = FabricLoader.getInstance().isModLoaded("create");
+            return new OptionInstance<>("screen.yoyo-moto.create", n -> Tooltip.create(Component.translatable("screen.yoyo-moto.create.tip")),
+                (c, n) -> Component.translatable("screen.yoyo-moto.create." + (n == 2 ? "off" : has ? "on" : "missing")),
+                new OptionInstance.Enum<>(List.of(0, 2), Codec.INT), edit[i] == 2 ? 2 : 0, n -> edit[i] = n);
+        }
         if (labels != null)
-            return new OptionInstance<>(name, tip, (c, n) -> Component.literal(labels[n]),
+            return new OptionInstance<>(name, tip, (c, n) -> labels.length == 2 ? n == 1 ? CommonComponents.OPTION_ON : CommonComponents.OPTION_OFF : Component.literal(labels[n]),
                 new OptionInstance.Enum<>(IntStream.range(0, labels.length).boxed().toList(), Codec.INT), (int) edit[i], n -> edit[i] = n);
         double min = MotoConfig.min(i), step = MotoConfig.step(i);
         int steps = (int) Math.round((MotoConfig.sliderMax(i) - min) / step);
@@ -51,7 +58,7 @@ public class SettingsScreen extends Screen {
         int now = (int) Math.max(0, Math.min(steps, Math.round((edit[i] - min) / step)));
         boolean[] moved = {false};
         return new OptionInstance<>(name, tip,
-            (c, n) -> Component.literal(name + "：" + number(moved[0] || n != now ? min + n * step : edit[i], step)),
+            (c, n) -> c.copy().append("：").append(number(moved[0] || n != now ? min + n * step : edit[i], step)),
             new OptionInstance.IntRange(0, steps), now, n -> { moved[0] = true; edit[i] = Math.round((min + n * step) * 1000) / 1000.0; });
     }
 

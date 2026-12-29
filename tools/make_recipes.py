@@ -28,9 +28,19 @@ CREATE = {
     'engine': (['_SIS_', 'CCBCC', 'STKMS', '_SPS_', '_OOO_'], {'S': IRON, 'I': Y + 'ignition', 'C': Y + 'cylinder', 'B': C + 'brass_casing',
         'T': Y + 'gearbox', 'K': Y + 'crankshaft', 'M': C + 'precision_mechanism', 'P': C + 'fluid_pipe', 'O': C + 'copper_sheet'}),
 }
+# 原版模式調難過：要去過地獄（烈焰粉），整台車 11 顆鑽石，但不用打終界龍
 VANILLA = {
-    'engine_piston': (['I', 'I'], {'I': M + 'iron_ingot'}),  # 直的兩個；橫的是重質壓力板、斜的是剪刀
-    'engine': (['CIC', 'TBK', 'CMC'], {'C': Y + 'cylinder', 'I': Y + 'ignition', 'T': Y + 'gearbox', 'B': M + 'iron_block', 'K': Y + 'crankshaft', 'M': M + 'comparator'}),
+    'engine_piston': (['III', ' P '], {'I': M + 'iron_ingot', 'P': M + 'piston'}),
+    'cylinder': (['IUI', 'IPI', 'IUI'], {'I': M + 'iron_ingot', 'U': M + 'copper_block', 'P': Y + 'engine_piston'}),
+    'crankshaft': (['SAS', ' A ', ' S '], {'S': M + 'iron_ingot', 'A': M + 'iron_block'}),
+    'gearbox': (['GLG', 'DKD', 'GLG'], {'G': M + 'repeater', 'L': M + 'piston', 'D': M + 'diamond', 'K': M + 'iron_block'}),
+    'ignition': ([' Q ', 'BUB', 'RRR'], {'Q': M + 'lightning_rod', 'B': M + 'blaze_powder', 'U': M + 'gold_block', 'R': M + 'redstone'}),
+    'engine': (['CIC', 'TBK', 'CMC'], {'C': Y + 'cylinder', 'I': Y + 'ignition', 'T': Y + 'gearbox', 'B': M + 'diamond_block', 'K': Y + 'crankshaft', 'M': M + 'comparator'}),
+    'frame': (['BIB', 'IBI', 'BIB'], {'B': M + 'iron_block', 'I': M + 'iron_ingot'}),
+    'exhaust': (['III', 'UHI'], {'I': M + 'iron_ingot', 'U': M + 'copper_block', 'H': M + 'hopper'}),
+    'wheel': (['SIS', 'IBI', 'SIS'], {'S': M + 'slime_ball', 'I': M + 'iron_ingot', 'B': M + 'iron_block'}),
+    'front_fork': (['IPI', 'G G'], {'I': M + 'iron_ingot', 'P': M + 'piston', 'G': M + 'gold_ingot'}),
+    'fuel_tank': (['UBU', 'UTU', 'UUU'], {'U': M + 'copper_ingot', 'B': M + 'copper_block', 'T': M + 'cauldron'}),
 }
 COMMON = {
     'lava_core': (['OMO', 'BNB', 'OMO'], {'O': M + 'crying_obsidian', 'M': M + 'magma_cream', 'B': M + 'blaze_rod', 'N': M + 'netherite_ingot'}),
@@ -55,7 +65,7 @@ def dump(folder, name, r):
 for d in ('create', 'vanilla'): shutil.rmtree(os.path.join(root, d), ignore_errors=True)
 for n, (p, k) in BOTH.items():
     write('create', n, p, k, 'create')
-    write('vanilla', n, p, {a: SWAP.get(b, b) for a, b in k.items()}, 'vanilla')
+    if n not in VANILLA: write('vanilla', n, p, {a: SWAP.get(b, b) for a, b in k.items()}, 'vanilla')
 for n, (p, k) in CREATE.items(): write('create', n, p, k, 'create')
 for n, (p, k) in VANILLA.items(): write('vanilla', n, p, k, 'vanilla')
 for n, (p, k) in COMMON.items(): write('.', n, p, k, None)

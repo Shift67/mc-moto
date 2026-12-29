@@ -39,7 +39,7 @@ public class Moto implements ModInitializer {
             .dimensions(EntityDimensions.scalable(MotoEntity.WIDTH, MotoEntity.HEIGHT))
             .fireImmune().trackRangeChunks(10).trackedUpdateRate(2).build());
 
-    public static final ResourceLocation PKT_CONFIG = id("config"), PKT_NITRO = id("nitro"), PKT_FX = id("fx"), PKT_HORN = id("horn"), PKT_SET_CONFIG = id("set_config");
+    public static final ResourceLocation PKT_CONFIG = id("config"), PKT_NITRO = id("nitro"), PKT_FX = id("fx"), PKT_HORN = id("horn"), PKT_HELP = id("help"), PKT_SET_CONFIG = id("set_config");
     /** 喇叭最短間隔幾刻。 */
     public static final int HORN_TICKS = 8;
     public static final int FX_STORE = 0, FX_SUMMON = 1, FX_NITRO = 2, FX_HORN = 3;

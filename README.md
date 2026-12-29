@@ -22,6 +22,11 @@
 
 ![大燈](docs/img/headlight.png)
 ![設定](docs/img/settings.png)
+
+不用 Create 時的合成表：
+
+![合成表](docs/img/recipes.png)
+
 ![升級外觀](docs/img/upgrades.png)
 ![渡海](docs/img/sea.png)
 ![岩漿](docs/img/lava.png)

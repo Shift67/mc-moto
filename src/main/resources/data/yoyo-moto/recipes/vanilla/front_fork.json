@@ -8,12 +8,15 @@
   "type": "minecraft:crafting_shaped",
   "category": "misc",
   "pattern": [
-    "I I",
+    "IPI",
     "G G"
   ],
   "key": {
     "I": {
       "item": "minecraft:iron_ingot"
+    },
+    "P": {
+      "item": "minecraft:piston"
     },
     "G": {
       "item": "minecraft:gold_ingot"

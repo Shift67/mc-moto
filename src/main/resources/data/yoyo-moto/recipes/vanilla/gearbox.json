@@ -9,7 +9,8 @@
   "category": "misc",
   "pattern": [
     "GLG",
-    " K "
+    "DKD",
+    "GLG"
   ],
   "key": {
     "G": {
@@ -17,6 +18,9 @@
     },
     "L": {
       "item": "minecraft:piston"
+    },
+    "D": {
+      "item": "minecraft:diamond"
     },
     "K": {
       "item": "minecraft:iron_block"

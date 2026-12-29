@@ -8,19 +8,16 @@
   "type": "minecraft:crafting_shaped",
   "category": "misc",
   "pattern": [
-    "IAI",
-    "ASA",
-    "IAI"
+    "BIB",
+    "IBI",
+    "BIB"
   ],
   "key": {
+    "B": {
+      "item": "minecraft:iron_block"
+    },
     "I": {
       "item": "minecraft:iron_ingot"
-    },
-    "A": {
-      "item": "minecraft:andesite"
-    },
-    "S": {
-      "item": "minecraft:iron_nugget"
     }
   },
   "result": {

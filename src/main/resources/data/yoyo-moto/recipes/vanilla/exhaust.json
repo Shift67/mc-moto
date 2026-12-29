@@ -8,15 +8,18 @@
   "type": "minecraft:crafting_shaped",
   "category": "misc",
   "pattern": [
-    "SSS",
-    "PSS"
+    "III",
+    "UHI"
   ],
   "key": {
-    "S": {
+    "I": {
       "item": "minecraft:iron_ingot"
     },
-    "P": {
-      "item": "minecraft:copper_ingot"
+    "U": {
+      "item": "minecraft:copper_block"
+    },
+    "H": {
+      "item": "minecraft:hopper"
     }
   },
   "result": {

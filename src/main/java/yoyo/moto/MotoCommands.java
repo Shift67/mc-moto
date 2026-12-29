@@ -1,13 +1,18 @@
 package yoyo.moto;
 
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
+import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 
 public class MotoCommands {
     static void register() {
@@ -19,10 +24,23 @@ public class MotoCommands {
                 else c.getSource().sendFailure(Component.literal("設定檔讀不懂，先沿用原本的數值。檢查 config/yoyo-moto.json5 有沒有少逗號或引號"));
                 return ok ? 1 : 0;
             }))
+            .then(Commands.literal("help").executes(c -> {
+                ServerPlayer p = c.getSource().getPlayer();
+                if (p != null && ServerPlayNetworking.canSend(p, Moto.PKT_HELP)) ServerPlayNetworking.send(p, Moto.PKT_HELP, PacketByteBufs.empty());
+                else help().forEach(l -> c.getSource().sendSuccess(() -> l, false));
+                return 1;
+            }))
             .then(Commands.literal("version").executes(c -> {
                 c.getSource().sendSuccess(() -> Component.literal(version()), false);
                 return 1;
             }))));
+    }
+
+    /** 第一次拿到車時給玩家看的操作說明，按鍵會顯示玩家自己設定的那個。 */
+    public static List<Component> help() {
+        return List.of(Component.translatable("help.yoyo-moto.title").withStyle(ChatFormatting.GREEN), Component.translatable("help.yoyo-moto.key"),
+            Component.translatable("help.yoyo-moto.nitro", Component.keybind("key.jump")), Component.translatable("help.yoyo-moto.horn", Component.keybind("key.yoyo-moto.horn")),
+            Component.translatable("help.yoyo-moto.off", Component.keybind("key.sneak")), Component.translatable("help.yoyo-moto.use"), Component.translatable("help.yoyo-moto.again"));
     }
 
     /** 單人世界沒開作弊也要能重新載入。 */

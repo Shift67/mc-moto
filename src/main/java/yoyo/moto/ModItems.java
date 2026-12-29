@@ -1,6 +1,8 @@
 package yoyo.moto;
 
 import net.fabricmc.fabric.api.itemgroup.v1.FabricItemGroup;
+import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
@@ -57,6 +59,7 @@ public class ModItems {
                 stack.shrink(1);
                 ItemStack key = new ItemStack(KEY);
                 sp.displayClientMessage(Component.translatable("msg.yoyo-moto.bound"), true);
+                ServerPlayNetworking.send(sp, Moto.PKT_HELP, PacketByteBufs.empty());
                 if (stack.isEmpty()) return InteractionResultHolder.success(key);
                 if (!sp.getInventory().add(key)) sp.drop(key, false);
             }

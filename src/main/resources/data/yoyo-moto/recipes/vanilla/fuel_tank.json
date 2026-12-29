@@ -8,18 +8,19 @@
   "type": "minecraft:crafting_shaped",
   "category": "misc",
   "pattern": [
-    "UPU",
-    "UTU"
+    "UBU",
+    "UTU",
+    "UUU"
   ],
   "key": {
     "U": {
       "item": "minecraft:copper_ingot"
     },
-    "P": {
-      "item": "minecraft:copper_ingot"
+    "B": {
+      "item": "minecraft:copper_block"
     },
     "T": {
-      "item": "minecraft:bucket"
+      "item": "minecraft:cauldron"
     }
   },
   "result": {

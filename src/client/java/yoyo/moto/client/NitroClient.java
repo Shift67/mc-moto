@@ -40,7 +40,7 @@ public class NitroClient {
 
     private static void fire(MotoEntity m) {
         MotoConfig c = MotoConfig.active;
-        if (m.fuel() <= 0) return;
+        if (m.fuel() <= 0) { Minecraft.getInstance().player.displayClientMessage(Component.translatable("msg.yoyo-moto.no_fuel"), true); return; }
         if (m.nitro.start(c.nitroTicks(), c.cooldownTicks(), 0)) {
             ClientPlayNetworking.send(Moto.PKT_NITRO, PacketByteBufs.empty());
             MotoSounds.on(MotoSounds.NITRO, 0.9f, m);
@@ -75,13 +75,13 @@ public class NitroClient {
         if (m == null || mc.options.hideGui) return;
         boolean fuel = MotoConfig.active.fuelOn();
         int mid = g.guiWidth() / 2, y = g.guiHeight() - 86;
-        bar(g, fuel ? mid - 62 : mid - 25, y, "氮", m.nitro.charge(MotoConfig.active.nitroTicks()), m.nitro.active() ? RED : m.nitro.ready() ? WHITE : GRAY);
-        if (fuel) bar(g, mid + 7, y, "油", m.fuel(), m.fuel() <= Fuel.LOW ? RED : WHITE);
+        bar(g, fuel ? mid - 62 : mid - 25, y, Component.translatable("hud.yoyo-moto.nitro"), m.nitro.charge(MotoConfig.active.nitroTicks()), m.nitro.active() ? RED : m.nitro.ready() ? WHITE : GRAY);
+        if (fuel) bar(g, mid + 7, y, Component.translatable("hud.yoyo-moto.fuel"), m.fuel(), m.fuel() <= Fuel.LOW ? RED : WHITE);
     }
 
     private static final int RED = 0xFFE0262E, WHITE = 0xFFF0F0F0, GRAY = 0xFF9A9AA0;
 
-    private static void bar(GuiGraphics g, int x, int y, String name, float k, int color) {
+    private static void bar(GuiGraphics g, int x, int y, Component name, float k, int color) {
         int w = 44;
         g.drawString(Minecraft.getInstance().font, name, x, y - 3, 0xFFF0F0F0);
         x += 11;

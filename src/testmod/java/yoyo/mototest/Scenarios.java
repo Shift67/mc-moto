@@ -37,6 +37,8 @@ class Scenarios {
             case "held" -> { openWorld("ZZ_moto_test_held"); heldShots(); }
             case "fps" -> { openWorld("ZZ_moto_test_fps"); fpsTest(); }
             case "extra" -> { openWorld("ZZ_moto_test_extra"); extraTest(); }
+            case "ui" -> { openWorld("ZZ_moto_test_ui"); uiShots(); }
+            case "guide" -> { openWorld("ZZ_moto_test_guide"); guideTest(); }
             case "seakill" -> { openWorld("ZZ_moto_test_seakill"); seaKill(); }
             case "seacheck" -> { openWorld("ZZ_moto_test_seakill"); seaCheck(); }
             default -> throw new IllegalArgumentException(part);
@@ -849,5 +851,73 @@ class Scenarios {
         mountAt(0.5, G, 20.5, 0); ticks(20);
         check("白天在隧道裡會亮", lamps() == 1 && blockLight(0.5, G + 1, 28.5) >= 13, lamps() + " " + blockLight(0.5, G + 1, 28.5));
         dismount();
+    }
+
+    /** 把畫面塞滿，看有沒有字疊在一起。 */
+    static void uiShots() throws Exception {
+        fill(-20, G, -20, 20, G + 8, 40, Blocks.AIR);
+        mountAt(0.5, G, 0.5, 0); ticks(8);
+        for (int scale : new int[]{2, 3}) {
+            clientDo(() -> { mc.options.guiScale().set(scale); mc.resizeDisplay(); });
+            server(p -> { p.setAbsorptionAmount(0); p.getInventory().armor.replaceAll(x -> net.minecraft.world.item.ItemStack.EMPTY); return null; });
+            ticks(80); shot("plain-" + scale);
+            server(p -> {
+                p.getInventory().setItem(1, new net.minecraft.world.item.ItemStack(ModItems.CAN_FULL));
+                p.getInventory().armor.set(2, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND_CHESTPLATE)); p.setAbsorptionAmount(20); return null; });
+            ticks(5);
+            clientDo(() -> { mc.player.getInventory().selected = 1; mc.player.displayClientMessage(net.minecraft.network.chat.Component.translatable("msg.yoyo-moto.fuel_low"), true); });
+            ticks(6); shot("busy-" + scale);
+            clientDo(() -> { for (int k = 0; k < 8; k++) mc.gui.getChat().addMessage(net.minecraft.network.chat.Component.literal("<朋友> 這是一句很長的聊天訊息，用來看會不會跟機車的氮氣條和油量條疊在一起，數字是 " + k)); });
+            ticks(5); shot("chat-" + scale);
+            clientDo(() -> { mc.gui.getChat().clearMessages(false); mc.player.getInventory().selected = 0; mc.setScreen(yoyo.moto.client.TestAccess.settings()); }); ticks(5); shot("settings-" + scale);
+            clientDo(() -> mc.setScreen(null)); ticks(5);
+        }
+        // 剛上車那一刻的提示
+        dismount(); ticks(80); server(p -> { p.setAbsorptionAmount(0); return null; }); key(); ticks(4); if (client(MotoTest::bike) == null) { key(); } ticks(4); shot("mount");
+        // 英文介面
+        clientDo(() -> { mc.getLanguageManager().setSelected("en_us"); mc.options.languageCode = "en_us"; mc.reloadResourcePacks(); }); Thread.sleep(7000); ticks(20); shot("en");
+        clientDo(() -> mc.setScreen(yoyo.moto.client.TestAccess.settings())); ticks(5); shot("en-settings");
+    }
+
+    /** 新手會看到的東西：合成表、配方書、物品說明、第一次拿到車的教學、沒油的提示。 */
+    static void guideTest() throws Exception {
+        clientDo(() -> { mc.options.guiScale().set(2); mc.resizeDisplay(); });
+        List<List<String>> pages = List.of(List.of("vanilla/engine_piston", "vanilla/cylinder", "vanilla/crankshaft", "vanilla/gearbox", "vanilla/ignition", "vanilla/engine", "vanilla/frame", "vanilla/exhaust", "vanilla/wheel"),
+            List.of("vanilla/front_fork", "vanilla/fuel_tank", "vanilla/fairing", "seat", "moto", "moto_key", "vanilla/fuel_can_empty", "fuel_can_full", "vanilla/sea_core"));
+        for (int i = 0; i < 2; i++) { int n = i; clientDo(() -> mc.setScreen(new RecipeSheet(pages.get(n)))); ticks(4); shot("recipes-" + i); }
+        clientDo(() -> mc.setScreen(new RecipeSheet(List.of("lava_core")))); ticks(4); shot("recipes-2");
+        clientDo(() -> mc.setScreen(null));
+        int all = server(p -> (int) srv().getRecipeManager().getRecipes().stream().filter(r -> r.getId().getNamespace().equals("yoyo-moto")).count());
+        int known = client(() -> (int) mc.level.getRecipeManager().getRecipes().stream().filter(r -> r.getId().getNamespace().equals("yoyo-moto") && mc.player.getRecipeBook().contains(r)).count());
+        check("機車的配方一開始就在配方書裡", known == all && all >= 18, known + "/" + all);
+        // 每個物品都有說明，不會太寬
+        List<String> bad = client(() -> { List<String> l = new ArrayList<>(); for (var it : net.minecraft.core.registries.BuiltInRegistries.ITEM) { var id = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(it);
+            if (!id.getNamespace().equals("yoyo-moto") || it instanceof net.minecraft.world.item.BlockItem) continue;
+            var t = new net.minecraft.world.item.ItemStack(it).getTooltipLines(mc.player, net.minecraft.world.item.TooltipFlag.NORMAL);
+            if (t.size() < 2 || t.stream().anyMatch(x -> mc.font.width(x) > 200)) l.add(id.getPath()); } return l; });
+        check("19 種物品都有說明", bad.isEmpty(), bad);
+        // 第一次拿到車
+        clientDo(() -> { mc.gui.getChat().clearMessages(false); mc.player.getInventory().selected = 0; });
+        server(p -> { p.getInventory().clearContent(); p.getInventory().setItem(0, new net.minecraft.world.item.ItemStack(ModItems.MOTO)); p.getInventory().setItem(4, new net.minecraft.world.item.ItemStack(ModItems.SEA_CORE)); return null; }); ticks(5);
+        clientDo(() -> mc.gameMode.useItem(mc.player, net.minecraft.world.InteractionHand.MAIN_HAND)); ticks(10); shot("first");
+        fill(-6, G, -6, 6, G + 4, 6, Blocks.AIR); tp(0.5, G, 0.5, 0); key(); ticks(6); clientDo(() -> { mc.options.guiScale().set(3); mc.resizeDisplay(); }); ticks(4); shot("first-ride"); key(); ticks(5); clientDo(() -> { mc.options.guiScale().set(2); mc.resizeDisplay(); });
+        check("/moto help 印得出教學", server(p -> srv().getCommands().performPrefixedCommand(p.createCommandSourceStack(), "moto help")) == 1, "");
+        // 沒油噴氮氣
+        fill(-6, G, -6, 6, G + 4, 6, Blocks.AIR); tp(0.5, G, 0.5, 0); key(); setFuel(0); ticks(70); tapSpace(); ticks(3); shot("nofuel");
+        // 開關
+        clientDo(() -> mc.setScreen(yoyo.moto.client.TestAccess.settings())); ticks(4); shot("switch");
+        clientDo(() -> yoyo.moto.client.TestAccess.setAndSave(13, 2)); ticks(60);
+        String file = java.nio.file.Files.readString(net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir().resolve("yoyo-moto.json5"));
+        check("關掉 Create 材料會存成「原版」", file.contains("\"配方模式\": \"原版\""), "");
+        int k2 = client(() -> (int) mc.level.getRecipeManager().getRecipes().stream().filter(r -> r.getId().getNamespace().equals("yoyo-moto") && mc.player.getRecipeBook().contains(r)).count());
+        check("換模式後配方書跟著換", k2 == all, k2);
+        // 物品說明的樣子
+        clientDo(() -> mc.setScreen(new net.minecraft.client.gui.screens.Screen(net.minecraft.network.chat.Component.empty()) {
+            @Override public void render(net.minecraft.client.gui.GuiGraphics g, int x, int y, float dt) {
+                renderBackground(g); int at = 24;
+                for (var it : List.of(ModItems.MOTO, ModItems.KEY, ModItems.CAN_FULL, ModItems.SEA_CORE, ModItems.LAVA_CORE)) { g.renderTooltip(font, new net.minecraft.world.item.ItemStack(it), 20, at); at += 60; }
+            }
+        })); ticks(4); shot("tips"); clientDo(() -> mc.setScreen(null));
+        clientDo(() -> { mc.options.hideGui = false; });
     }
 }

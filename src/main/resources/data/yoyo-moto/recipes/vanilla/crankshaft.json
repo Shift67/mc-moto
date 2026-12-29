@@ -14,10 +14,10 @@
   ],
   "key": {
     "S": {
-      "item": "minecraft:iron_nugget"
+      "item": "minecraft:iron_ingot"
     },
     "A": {
-      "item": "minecraft:andesite"
+      "item": "minecraft:iron_block"
     }
   },
   "result": {

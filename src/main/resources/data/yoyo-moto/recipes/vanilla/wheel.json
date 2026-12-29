@@ -8,19 +8,19 @@
   "type": "minecraft:crafting_shaped",
   "category": "misc",
   "pattern": [
-    "BIB",
-    "ISI",
-    "BIB"
+    "SIS",
+    "IBI",
+    "SIS"
   ],
   "key": {
-    "B": {
-      "item": "minecraft:dried_kelp"
+    "S": {
+      "item": "minecraft:slime_ball"
     },
     "I": {
       "item": "minecraft:iron_ingot"
     },
-    "S": {
-      "item": "minecraft:iron_nugget"
+    "B": {
+      "item": "minecraft:iron_block"
     }
   },
   "result": {

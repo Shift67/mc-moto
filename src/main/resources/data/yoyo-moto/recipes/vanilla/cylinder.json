@@ -8,19 +8,19 @@
   "type": "minecraft:crafting_shaped",
   "category": "misc",
   "pattern": [
-    " S ",
-    "SPS",
-    " U "
+    "IUI",
+    "IPI",
+    "IUI"
   ],
   "key": {
-    "S": {
+    "I": {
       "item": "minecraft:iron_ingot"
+    },
+    "U": {
+      "item": "minecraft:copper_block"
     },
     "P": {
       "item": "yoyo-moto:engine_piston"
-    },
-    "U": {
-      "item": "minecraft:copper_ingot"
     }
   },
   "result": {
