@@ -31,6 +31,7 @@ class Scenarios {
             case "sea" -> { openWorld("ZZ_moto_test_sea"); seaTest(); }
             case "searange" -> { openWorld("ZZ_moto_test_sea"); sea(); mountAt(0.5, G, -12.5, 0); giveSea(); seaRange(); mountAt(0.5, G, -32.5, 0); ticks(85); seaFlow(); }
             case "seaunload" -> { openWorld("ZZ_moto_test_sea"); seaUnload(); }
+            case "lava" -> { openWorld("ZZ_moto_test_lava"); lavaTest(); }
             case "seakill" -> { openWorld("ZZ_moto_test_seakill"); seaKill(); }
             case "seacheck" -> { openWorld("ZZ_moto_test_seakill"); seaCheck(); }
             default -> throw new IllegalArgumentException(part);
@@ -318,7 +319,7 @@ class Scenarios {
         return server(p -> {
             List<String> bad = new ArrayList<>(); Map<String, Integer> bag = new HashMap<>();
             for (int i = 0; i < 4; i++) { craft(p, "engine_piston", bag, bad); craft(p, "cylinder", bag, bad); }
-            for (String s : "crankshaft gearbox ignition engine frame exhaust wheel wheel front_fork fuel_tank fairing seat moto moto_key fuel_can_empty fuel_can_full sea_core".split(" ")) craft(p, s, bag, bad);
+            for (String s : "crankshaft gearbox ignition engine frame exhaust wheel wheel front_fork fuel_tank fairing seat moto moto_key fuel_can_empty fuel_can_full sea_core lava_core".split(" ")) craft(p, s, bag, bad);
             if (bag.getOrDefault("yoyo-moto:moto", 0) != 1) bad.add("沒有做出機車");
             bag.remove("yoyo-moto:moto"); bag.values().removeIf(v -> v == 0);
             for (String k : List.of("moto_key", "fuel_can_full", "sea_core", "lava_core")) bag.remove("yoyo-moto:" + k);
@@ -511,7 +512,7 @@ class Scenarios {
 
     /** 自動駕駛：急左急右地蛇行到對岸，到了就掉頭再回來。每一刻記高度。 */
     static class Pilot {
-        volatile int crossings, sunk, boosts; volatile double low = 1e9, fast; int dir = 1; int t; boolean nitro; double zmin = 1e9;
+        volatile int crossings, sunk, boosts; volatile double low = 1e9, fast; double cx = 0; int dir = 1; int t; boolean nitro; double zmin = 1e9;
         void tick() {
             MotoEntity b = mc.player == null ? null : bike(); if (b == null) return;
             t++;
@@ -519,7 +520,7 @@ class Scenarios {
             fast = Math.max(fast, b.phys.speed * 20);
             if (dir > 0 && b.getZ() > SZ + 6 || dir < 0 && b.getZ() < -7) { crossings++; dir = -dir; }
             double zig = Math.sin(t / 16.0) > 0 ? 55 : -55;
-            if (Math.abs(b.getX()) > SX - 10) zig = -Math.signum(b.getX()) * dir * -60;
+            if (Math.abs(b.getX() - cx) > SX - 10) zig = -Math.signum(b.getX() - cx) * dir * -60;
             double want = dir > 0 ? zig : 180 + zig;
             double off = net.minecraft.util.Mth.wrapDegrees(want - b.getYRot());
             press(mc.options.keyUp, true); press(mc.options.keyRight, off > 4); press(mc.options.keyLeft, off < -4);
@@ -624,7 +625,73 @@ class Scenarios {
         check("噴氮氣時半徑 16 格", far >= 16 && far <= 17, far);
     }
 
+    static final int LX = 600;
+    /** 岩漿海，左邊緊貼一排水，用來確認恢復時不會變成黑曜石。 */
+    static void lavaSea() throws Exception {
+        fill(LX - SX - 8, G, -40, LX + SX + 8, G + 12, SZ + 40, Blocks.AIR);
+        fill(LX - SX - 8, G - 3, -40, LX + SX + 8, G - 1, SZ + 40, Blocks.STONE);
+        server(p -> { // 靜靜放好，不觸發液體反應
+            Paver.restoring = true;
+            for (BlockPos b : BlockPos.betweenClosed(LX - SX, G - 3, 0, LX + SX, G - 1, SZ)) p.serverLevel().setBlock(b, (b.getX() == LX - 6 && b.getZ() > 20 && b.getZ() < 30 ? Blocks.WATER : Blocks.LAVA).defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+            Paver.restoring = false; return null; });
+        ticks(20);
+    }
+    static void giveLava() throws Exception { giveSea(); server(p -> { MotoState.Data d = MotoState.get(srv()).create(p.getUUID()); d.lava = true; MotoEntity m = Moto.findActive(srv(), d); if (m != null) m.apply(d); return null; }); ticks(4); }
+    static float hp() throws Exception { return server(p -> p.getHealth()); }
+
+    static void lavaTest() throws Exception {
+        lavaSea();
+        mountAt(LX + 0.5, G, -12.5, 0); dismount();
+        useOnBike(new net.minecraft.world.item.ItemStack(ModItems.LAVA_CORE));
+        check("沒有渡海核心不能裝熔岩核心，也不消耗", server(p -> p.getInventory().countItem(ModItems.LAVA_CORE) == 1 && !MotoState.get(srv()).peek(p.getUUID()).lava), "");
+        useOnBike(new net.minecraft.world.item.ItemStack(ModItems.SEA_CORE));
+        mountAt(LX + 0.5, G, -5.5, 0); ticks(20);
+        int onlySea = server(p -> { int n = 0; for (BlockPos b : BlockPos.betweenClosed(LX - SX, G - 1, 0, LX + SX, G - 1, 30)) if (p.serverLevel().getBlockState(b).is(PavingBlock.ROAD)) n++; return n; });
+        check("只有渡海核心不會鋪岩漿", onlySea == 0, onlySea); dismount();
+        useOnBike(new net.minecraft.world.item.ItemStack(ModItems.LAVA_CORE));
+        check("熔岩核心右鍵升級並消耗", server(p -> p.getInventory().countItem(ModItems.LAVA_CORE) == 0 && MotoState.get(srv()).peek(p.getUUID()).lava), "");
+        List<String> before = snap(LX - SX, 0, LX + SX, SZ);
+        mountAt(LX + 0.5, G, -6.5, 0); Log l = ride(80); double low = l.pos.stream().mapToDouble(q -> q[1]).min().orElse(0);
+        check("騎上岩漿不沉、不減速、不扣血", low > G - 0.01 && l.end(10) > 16.9 && hp() == 20 && !server(p -> p.isOnFire()), "最低 " + f(low - G) + " 速度 " + f(l.end(10)) + " 血 " + hp());
+        clientDo(() -> { mc.options.setCameraType(CameraType.THIRD_PERSON_BACK); mc.player.setXRot(35); }); ticks(3); shot("ride-back"); clientDo(() -> mc.options.setCameraType(CameraType.FIRST_PERSON));
+        held.clear(); releaseKeys(); ticks(80);
+        for (double deep : new double[]{0.4, 1.6, 2.5}) {
+            clientDo(() -> bike().setPos(bike().getX(), G - deep, bike().getZ())); ticks(2);
+            double y = client(() -> bike().getY()); check("沉進岩漿 " + deep + " 格馬上拉回表面", Math.abs(y - G) < 0.02 && hp() == 20, f(y - G) + " 血 " + hp());
+        }
+        setFuel(0); l = ride(80); low = l.pos.stream().mapToDouble(q -> q[1]).min().orElse(0);
+        check("岩漿中央沒油不會沉", low > G - 0.01 && l.end(10) > 5.5 && hp() == 20, "最低 " + f(low - G) + " 速度 " + f(l.end(10)));
+        held.clear(); releaseKeys(); setFuel(1); ticks(60);
+        // 下車後防火 10 秒：3 秒後路面變回岩漿，人會泡進去
+        long out = server(p -> p.serverLevel().getGameTime()); dismount(); ticks(150);
+        boolean soaked = server(p -> p.isInLava());
+        check("下車後泡在岩漿裡，10 秒內不受傷", soaked && hp() == 20, "泡著=" + soaked + " 血 " + hp());
+        long hurtAt = -1; for (int i = 0; i < 40 && hurtAt < 0; i++) { ticks(3); if (hp() < 20) hurtAt = server(p -> p.serverLevel().getGameTime()) - out; }
+        server(p -> { p.teleportTo(p.serverLevel(), LX + 0.5, G, -20.5, 0, 0); p.clearFire(); p.setHealth(20); return null; });
+        check("防火大約 10 秒後結束", hurtAt >= 198 && hurtAt < 260, "第 " + hurtAt + " 刻開始受傷"); ticks(40);
+        server(p -> { p.clearFire(); p.setHealth(20); return null; });
+        // 急轉彎加氮氣加卡頓
+        mountAt(LX + 0.5, G, -12.5, 0); setFuel(1); Pilot a = new Pilot(); a.cx = LX; a.nitro = true; a.run(10, 5000);
+        check("噴著氮氣來回過岩漿海 10 次不沉、不扣血", a.crossings >= 10 && a.sunk == 0 && hp() == 20, a.crossings + " 次，最低 " + f(a.low - G) + "，最快 " + f(a.fast) + " 血 " + hp());
+        mountAt(LX + 0.5, G, -12.5, 0); a = new Pilot(); a.cx = LX; a.nitro = true; Pilot pl = a; onTick = pl::tick;
+        for (int i = 0; i < 6; i++) { ticks(18); srv().execute(() -> { try { Thread.sleep(500); } catch (InterruptedException e) { } }); }
+        ticks(20); onTick = () -> { }; held.clear(); releaseKeys();
+        check("岩漿上伺服器卡 0.5 秒 6 次都不沉", a.sunk == 0 && hp() == 20, "最低 " + f(a.low - G) + " 血 " + hp());
+        mountAt(LX + 0.5, G, -34.5, 0); ticks(90);
+        check("離開 3 秒後岩漿全部恢復，貼著水也沒變黑曜石", ice() == 0 && diff(before, snap(LX - SX, 0, LX + SX, SZ)) == 0, "剩 " + ice());
+        // 帶著路面卸載區塊
+        setConfig("恢復秒數", "60.0"); cmd("moto reload"); mountAt(LX + 0.5, G, -6.5, 0); ride(80); held.clear(); releaseKeys(); int had = ice(), seen = Paver.orphans;
+        server(p -> { p.stopRiding(); p.teleportTo(p.serverLevel(), 0.5, G, -20.5, 0, 0); return null; });
+        for (int i = 0; i < 40 && ice() > 0; i++) ticks(10);
+        boolean gone = ice() == 0; tp(LX + 0.5, G, -30.5, 0); ticks(60);
+        check("帶著岩漿路卸載區塊，回來後全部恢復", gone && Paver.orphans - seen > 300 && ice() == 0 && diff(before, snap(LX - SX, 0, LX + SX, SZ)) == 0, "離開時 " + had + "，撿到 " + (Paver.orphans - seen));
+        setConfig("恢復秒數", "3.0"); cmd("moto reload");
+    }
+
     static void seaKill() throws Exception {
+        lavaSea(); mountAt(LX + 0.5, G, -12.5, 0); giveLava(); java.nio.file.Files.write(java.nio.file.Path.of("lava-before.txt"), snap(LX - SX, 0, LX + SX, SZ));
+        setConfig("恢復秒數", "60.0"); cmd("moto reload"); ride(60); held.clear(); releaseKeys();
+        server(p -> srv().saveEverything(true, true, true)); info("存檔時岩漿路 " + ice() + " 塊");
         sea(); mountAt(0.5, G, -12.5, 0); giveSea();
         java.nio.file.Files.write(java.nio.file.Path.of("sea-before.txt"), snap(-SX, 0, SX, SZ));
         ride(80); server(p -> srv().saveEverything(true, true, true)); ticks(5);
@@ -632,10 +699,14 @@ class Scenarios {
         System.out.println("MOTO-TEST-DONE killed"); Runtime.getRuntime().halt(1);
     }
     static void seaCheck() throws Exception {
+        setConfig("恢復秒數", "3.0"); cmd("moto reload");
         ticks(40); List<String> was = java.nio.file.Files.readAllLines(java.nio.file.Path.of("sea-before.txt"));
         info("重開時還騎著車：" + client(() -> bike() != null) + "，冰 " + ice()); tp(0.5, G, -20.5, 0); ticks(100); // 重開時人還在車上會繼續鋪冰，離開後要等滿 3 秒
         check("海中央強制關閉再重開，冰全部變回水", Paver.orphans > 300 && ice() == 0 && diff(was, snap(-SX, 0, SX, SZ)) == 0, "載入時撿到 " + Paver.orphans + " 塊");
+        List<String> lw = java.nio.file.Files.readAllLines(java.nio.file.Path.of("lava-before.txt")); int seen = Paver.orphans;
+        tp(LX + 0.5, G, -20.5, 0); ticks(60);
+        check("岩漿路強制關閉再重開，全部變回岩漿", Paver.orphans - seen > 100 && ice() == 0 && diff(lw, snap(LX - SX, 0, LX + SX, SZ)) == 0, "載入時撿到 " + (Paver.orphans - seen) + " 塊");
         key(); if (client(MotoTest::bike) == null) key();
-        check("重開後升級還在", client(() -> bike() != null && bike().hasSea()), "");
+        check("重開後升級還在", client(() -> bike() != null && bike().hasSea() && bike().hasLava()), "");
     }
 }

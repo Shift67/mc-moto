@@ -16,15 +16,16 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 鋪在水面上的暫時路面。原本是什麼方塊直接記在方塊狀態裡，跟區塊一起存檔，
+ * 鋪在水面或岩漿上的暫時路面。原本是什麼方塊直接記在方塊狀態裡，跟區塊一起存檔，
  * 所以不管當機、強制關閉還是區塊卸載，看到這個方塊就知道要變回什麼。
  * ORIGINAL 的編號會寫進存檔，只能往後加，不能改順序。
  */
 public class PavingBlock extends Block {
     public static final IntegerProperty ORIGINAL = IntegerProperty.create("original", 0, 47);
 
-    private static final List<BlockState> WATERS = new ArrayList<>();
+    private static final List<BlockState> WATERS = new ArrayList<>(), LAVAS = new ArrayList<>();
     static {
+        for (int i = 0; i < 16; i++) LAVAS.add(Blocks.LAVA.defaultBlockState().setValue(LiquidBlock.LEVEL, i));
         for (int i = 0; i < 16; i++) WATERS.add(Blocks.WATER.defaultBlockState().setValue(LiquidBlock.LEVEL, i));
         WATERS.add(Blocks.SEAGRASS.defaultBlockState());
         for (DoubleBlockHalf h : new DoubleBlockHalf[]{DoubleBlockHalf.LOWER, DoubleBlockHalf.UPPER})
@@ -36,6 +37,12 @@ public class PavingBlock extends Block {
 
     public static final PavingBlock ICE = Registry.register(BuiltInRegistries.BLOCK, Moto.id("sea_ice"), new PavingBlock(WATERS,
         Properties.of().mapColor(MapColor.ICE).strength(-1, 3600000).noLootTable().noOcclusion().sound(SoundType.GLASS)
+            .pushReaction(PushReaction.BLOCK).isValidSpawn((s, l, p, t) -> false).isRedstoneConductor((s, l, p) -> false)
+            .isSuffocating((s, l, p) -> false).isViewBlocking((s, l, p) -> false)));
+
+    /** 亮度跟岩漿一樣，鋪路和恢復時才不用重算光照。 */
+    public static final PavingBlock ROAD = Registry.register(BuiltInRegistries.BLOCK, Moto.id("lava_road"), new PavingBlock(LAVAS,
+        Properties.of().mapColor(MapColor.COLOR_BLACK).strength(-1, 3600000).noLootTable().noOcclusion().sound(SoundType.STONE).lightLevel(s -> 15)
             .pushReaction(PushReaction.BLOCK).isValidSpawn((s, l, p, t) -> false).isRedstoneConductor((s, l, p) -> false)
             .isSuffocating((s, l, p) -> false).isViewBlocking((s, l, p) -> false)));
 

@@ -53,6 +53,8 @@ public class Moto implements ModInitializer {
 
     /** 在半空下車的人，落地前不受摔落傷害。 */
     public static final Map<UUID, Integer> SAFE_FALL = new HashMap<>();
+    /** 有熔岩核心時騎車的人防火，值是下車後還剩幾刻。 */
+    public static final Map<UUID, Integer> SAFE_FIRE = new HashMap<>();
     private static final List<MotoEntity> LOADED = new ArrayList<>();
 
     @Override public void onInitialize() {
@@ -69,6 +71,12 @@ public class Moto implements ModInitializer {
                 LOADED.clear();
                 list.forEach(MotoEntity::discardIfStale);
             }
+            SAFE_FIRE.entrySet().removeIf(en -> {
+                ServerPlayer p = s.getPlayerList().getPlayer(en.getKey());
+                if (p == null) return true;
+                p.clearFire();
+                return en.setValue(en.getValue() - 1) <= 0;
+            });
             // 值是「還要保護幾刻」：在空中一直補滿，落地後再多保護 20 刻，伺服器卡頓也不會漏掉
             SAFE_FALL.entrySet().removeIf(en -> {
                 ServerPlayer p = s.getPlayerList().getPlayer(en.getKey());
@@ -78,13 +86,14 @@ public class Moto implements ModInitializer {
                 return en.setValue(en.getValue() - 1) <= 0;
             });
         });
+        ServerLivingEntityEvents.ALLOW_DAMAGE.register((e, src, amount) -> !(src.is(DamageTypeTags.IS_FIRE) && SAFE_FIRE.containsKey(e.getUUID())));
         ServerLivingEntityEvents.ALLOW_DAMAGE.register((e, src, amount) -> !(src.is(DamageTypeTags.IS_FALL)
             && (e.getVehicle() instanceof MotoEntity || SAFE_FALL.containsKey(e.getUUID()))));
         ServerPlayNetworking.registerGlobalReceiver(PKT_NITRO, (s, p, h, buf, sender) -> s.execute(() -> {
             if (p.getVehicle() instanceof MotoEntity m) m.serverNitro();
         }));
         ServerPlayConnectionEvents.JOIN.register((h, sender, s) -> sendConfig(h.player));
-        ServerLifecycleEvents.SERVER_STOPPED.register(s -> { LOADED.clear(); SAFE_FALL.clear(); });
+        ServerLifecycleEvents.SERVER_STOPPED.register(s -> { LOADED.clear(); SAFE_FALL.clear(); SAFE_FIRE.clear(); });
     }
 
     public static void sendConfig(ServerPlayer p) {

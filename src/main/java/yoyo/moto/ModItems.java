@@ -23,6 +23,7 @@ public class ModItems {
     public static final Item CAN_EMPTY = add("fuel_can_empty", new Item(new Item.Properties().stacksTo(16)));
     public static final Item CAN_FULL = add("fuel_can_full", new Item(new Item.Properties().stacksTo(16)));
     public static final Item SEA_CORE = add("sea_core", new Item(new Item.Properties().stacksTo(1).rarity(net.minecraft.world.item.Rarity.EPIC)));
+    public static final Item LAVA_CORE = add("lava_core", new Item(new Item.Properties().stacksTo(1).fireResistant().rarity(net.minecraft.world.item.Rarity.EPIC)));
     static {
         for (String part : new String[]{"engine_piston", "cylinder", "crankshaft", "gearbox", "ignition", "engine",
             "frame", "exhaust", "wheel", "front_fork", "fuel_tank", "fairing", "seat"})

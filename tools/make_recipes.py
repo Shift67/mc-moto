@@ -33,6 +33,7 @@ VANILLA = {
     'engine': (['CIC', 'TBK', 'CMC'], {'C': Y + 'cylinder', 'I': Y + 'ignition', 'T': Y + 'gearbox', 'B': M + 'iron_block', 'K': Y + 'crankshaft', 'M': M + 'comparator'}),
 }
 COMMON = {
+    'lava_core': (['OMO', 'BNB', 'OMO'], {'O': M + 'crying_obsidian', 'M': M + 'magma_cream', 'B': M + 'blaze_rod', 'N': M + 'netherite_ingot'}),
     'seat': (['LLL', 'WWW'], {'L': M + 'leather', 'W': M + 'black_wool'}),
     'moto': (['FTS', 'KEX', 'WRW'], {'F': Y + 'fairing', 'T': Y + 'fuel_tank', 'S': Y + 'seat', 'K': Y + 'front_fork', 'E': Y + 'engine', 'X': Y + 'exhaust', 'W': Y + 'wheel', 'R': Y + 'frame'}),
 }

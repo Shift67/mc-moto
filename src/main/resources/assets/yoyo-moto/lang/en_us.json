@@ -30,5 +30,10 @@
   "item.yoyo-moto.sea_core": "Sea Core",
   "block.yoyo-moto.sea_ice": "Sea Road",
   "msg.yoyo-moto.sea_done": "Your motorcycle can now ride on water",
-  "msg.yoyo-moto.sea_already": "This motorcycle already has a Sea Core"
+  "msg.yoyo-moto.sea_already": "This motorcycle already has a Sea Core",
+  "item.yoyo-moto.lava_core": "Lava Core",
+  "block.yoyo-moto.lava_road": "Lava Road",
+  "msg.yoyo-moto.lava_done": "Your motorcycle can now ride on lava",
+  "msg.yoyo-moto.lava_already": "This motorcycle already has a Lava Core",
+  "msg.yoyo-moto.lava_needs_sea": "Install a Sea Core first"
 }

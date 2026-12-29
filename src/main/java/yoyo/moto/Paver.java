@@ -12,8 +12,6 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
-import net.minecraft.world.level.levelgen.structure.BoundingBox;
-import net.minecraft.world.level.material.FluidState;
 import yoyo.moto.core.Paving;
 
 import java.util.HashMap;
@@ -24,6 +22,8 @@ public class Paver {
     /** 不更新鄰居：旁邊的水不會流、海草不會斷。 */
     private static final int QUIET = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
     private static final Map<ServerLevel, Paving> ALL = new HashMap<>();
+    /** 正在把原本的方塊放回去。這時液體不排更新（見 LiquidBlockMixin），流動的水才不會乾掉，岩漿旁邊有水也不會變成黑曜石。 */
+    public static boolean restoring;
     /** 從存檔裡撿到、沒人管的路面累計幾塊。 */
     public static int orphans;
 
@@ -65,11 +65,8 @@ public class Paver {
         v.done(at);
         BlockState s = c.getBlockState(p);
         if (!(s.getBlock() instanceof PavingBlock b)) return;
-        BlockState back = b.original(s);
-        l.setBlock(p, back, QUIET);
-        FluidState f = back.getFluidState();
-        // 流動的水放回去時會自己排一次更新，那時旁邊可能還是冰，它會以為沒有水源而乾掉
-        if (!f.isEmpty() && !f.isSource()) l.getFluidTicks().clearArea(new BoundingBox(p));
+        restoring = true;
+        try { l.setBlock(p, b.original(s), QUIET); } finally { restoring = false; }
     }
 
     static void pave(ServerLevel l, MotoEntity m, double radius, int keepTicks) {
@@ -81,17 +78,17 @@ public class Paver {
             int x = bx + dx, z = bz + dz;
             LevelChunk c = l.getChunkSource().getChunkNow(x >> 4, z >> 4);
             if (c == null) return;
-            boolean wet = c.getBlockState(p.set(x, by + 3, z)).getFluidState().is(FluidTags.WATER);
+            boolean wet = m.rideable(c.getBlockState(p.set(x, by + 3, z)).getFluidState(), true);
             for (int y = by + 2; y >= by - 6; y--) {
                 BlockState s = c.getBlockState(p.set(x, y, z));
                 if (s.getBlock() instanceof PavingBlock) { v.keep(p.asLong(), until); return; }
-                boolean water = s.getFluidState().is(FluidTags.WATER);
-                if (water && !wet) {
-                    BlockState ice = PavingBlock.ICE.cover(s);
-                    if (ice != null) { l.setBlock(p, ice, QUIET); v.keep(p.asLong(), until); }
+                boolean liquid = m.rideable(s.getFluidState(), true);
+                if (liquid && !wet) {
+                    BlockState road = (s.getFluidState().is(FluidTags.LAVA) ? PavingBlock.ROAD : PavingBlock.ICE).cover(s);
+                    if (road != null) { l.setBlock(p, road, QUIET); v.keep(p.asLong(), until); }
                     return;
                 }
-                wet = water;
+                wet = liquid;
             }
         });
     }

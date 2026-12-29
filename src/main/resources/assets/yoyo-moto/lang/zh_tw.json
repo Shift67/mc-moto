@@ -30,5 +30,10 @@
   "item.yoyo-moto.sea_core": "渡海核心",
   "block.yoyo-moto.sea_ice": "渡海路面",
   "msg.yoyo-moto.sea_done": "機車可以騎在水上了",
-  "msg.yoyo-moto.sea_already": "這台車已經有渡海核心了"
+  "msg.yoyo-moto.sea_already": "這台車已經有渡海核心了",
+  "item.yoyo-moto.lava_core": "熔岩核心",
+  "block.yoyo-moto.lava_road": "熔岩路面",
+  "msg.yoyo-moto.lava_done": "機車可以騎在岩漿上了，人車都防火",
+  "msg.yoyo-moto.lava_already": "這台車已經有熔岩核心了",
+  "msg.yoyo-moto.lava_needs_sea": "要先裝渡海核心"
 }
