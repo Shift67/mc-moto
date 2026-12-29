@@ -1,7 +1,7 @@
 plugins { id 'fabric-loom' version '1.7.4' }
 version = project.mod_version
 group = 'yoyo'
-base { archivesName = 'yoyo-moto' }
+base { archivesName = 'mcmotor-fabric-1.20.1' }
 
 loom {
     splitEnvironmentSourceSets()

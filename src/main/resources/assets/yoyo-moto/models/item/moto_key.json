@@ -1,1 +1,6 @@
-{ "parent": "minecraft:item/handheld", "textures": { "layer0": "yoyo-moto:item/moto_key" } }
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "yoyo-moto:item/moto_key"
+  }
+}

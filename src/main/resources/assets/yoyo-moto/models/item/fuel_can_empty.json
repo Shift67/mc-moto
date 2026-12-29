@@ -1,1 +1,6 @@
-{ "parent": "minecraft:item/generated", "textures": { "layer0": "yoyo-moto:item/fuel_can_empty" } }
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "yoyo-moto:item/fuel_can_empty"
+  }
+}

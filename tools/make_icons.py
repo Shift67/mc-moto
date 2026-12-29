@@ -1,38 +1,99 @@
-"""產生 16x16 物品圖示。執行：python tools/make_icons.py"""
-import os
-import numpy as np
+"""產生 16x16 物品圖示，照原版的畫法：光從左上來、沒有黑外框、描邊用同色系的深色、每種材質五階顏色。
+每個圖示由幾個零件疊起來，明暗自動算。執行：python tools/make_icons.py"""
+import json, math, os
 from PIL import Image
 base = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'src/main/resources/assets/yoyo-moto')
-P = {'.': (0, 0, 0, 0), 'k': (28, 29, 32), 'd': (58, 60, 66), 'm': (104, 108, 115), 'g': (150, 154, 160), 's': (222, 224, 228), 'r': (200, 20, 28),
-     'R': (125, 12, 18), 'o': (192, 145, 54), 'O': (130, 94, 30), 'c': (201, 112, 78), 'C': (140, 70, 48), 'b': (111, 199, 232), 'B': (40, 110, 160),
-     'w': (246, 251, 255), 'y': (240, 185, 15), 'f': (255, 120, 30), 'p': (92, 40, 120)}
-A = {
-'engine_piston': '................|....kkkkkkk.....|...ksssssggk....|...kgggggmmk....|...kkkkkkkkk....|...ksssssggk....|...kgggggmmk....|....kkmmmkk.....|.....kgmk.......|.....kgmk.......|.....kgmk.......|.....kgmk.......|....kkgmkk......|....kgkkmk......|....kkmmkk......|.....kkkk.......',
-'cylinder': '................|...kkkkkkkkkk...|...kgsssssgmk...|...kkkkkkkkkk...|..kggggggggmmk..|..kkkkkkkkkkkk..|...kccccccCCk...|..kkkkkkkkkkkk..|..kggggggggmmk..|..kkkkkkkkkkkk..|...kggggggmmk...|..kkkkkkkkkkkk..|..kggggggggmmk..|..kkkkkkkkkkkk..|....kmmmmdk.....|.....kkkkk......',
-'crankshaft': '................|................|....kkk..kkk....|....kgk..kgk....|....kgk..kgk....|....kgkkkkgk....|....kgksmkgk....|kkkkkgkkkkgkkkkk|ksgmkgk..kgkksgk|kkkkkgk..kgkkkkk|....kmk..kmk....|....kmk..kmk....|....kkk..kkk....|................|................|................',
-'gearbox': '................|..kk.kkkk.kk....|..kgkgggGkgk....|...kggkkggk.....|.kkggkookggkk...|.kgggkookgggk...|.kkggkkkkggkkkk.|...kggggggkoook.|..kgkggggkookook|..kk.kkkkkoOkoOk|........kookkook|........kOoooOk.|.........kOkOk..|..........kkk...|................|................',
-'ignition': '................|......kkk.......|......krk.......|......krk.......|.....kkkkk......|.....kwwsk......|.....kwwsk......|.....kwsgk......|....kkkkkkk.....|....kcccCCk.....|....kkkkkkk.....|......kgk.......|...y..kgk..y....|....y.kkkk......|......y.k..y....|...y..........y.',
-'engine': '................|...kkkk..kkkk...|..kgssk.kgssk...|..kkkkk.kkkkk...|..kgggk.kgggk...|..kkkkk.kkkkk...|..kgmmkkkgmmk...|.kkkkkkkkkkkkk..|.kddddddddddkkk.|.kdkkkkdkkkddrk.|.kdkgskdkskddkk.|.kdkmgkdkkkddk..|.kdkkkkddddddk..|.kkddddddddkkk..|..kkkkkkkkkk....|................',
-'frame': '................|............kkk.|..........kkmgk.|.kkkkkkkkkggmk..|kgggggggggmkk...|kkkkkkkkkgk.....|..kmk...kgk.....|...kmk..kgk.....|...kmk.kgk......|....kmkkgk......|....kmkgk.......|....kkmgk.......|...kgkkkk.......|..kgk...........|..kkk...........|................',
-'exhaust': '................|................|..............k.|............kkgk|..........kkgmk.|.......kkkgmkk..|.....kkgsgkk....|....kgssgmk.....|...kgssgmk......|..kksgmmk.......|.kgkkmkk........|.kmmkk..........|..kkk...........|................|................|................',
-'wheel': '.....kkkkkk.....|...kkddddddkk...|..kddkrrrrkddk..|.kddrkkggkkrddk.|.kdrk.kggk.krdk.|kdkk..kggk..kkdk|kdrkkkkkkkkkkrdk|kdrggkksskkggrdk|kdrggkksskkggrdk|kdrkkkkkkkkkkrdk|kdkk..kggk..kkdk|.kdrk.kggk.krdk.|.kddrkkggkkrddk.|..kddkrrrrkddk..|...kkddddddkk...|.....kkkkkk.....',
-'front_fork': '................|.kkk........kkk.|.kkkkkkkkkkkkkk.|...kmmmmmmmmk...|...kkkkkkkkkk...|...koOk..koOk...|...koOk..koOk...|...koOk..koOk...|...kkkkkkkkkk...|...kgmmmmmmmk...|...kkkkkkkkkk...|....kgk..kgk....|....kgk..kgk....|....kgk..kgk....|....kmk..kmk....|....kkk..kkk....',
-'fuel_tank': '................|................|.......kkkk.....|......kgssmk....|...kkkkkkkkkkk..|..krrrrrrrrrrrk.|.krrsswwsrrrrRk.|.krrrrrrrrrrrRk.|krrrrrrrrrrrRRk.|krrrrrrrrrrRRRk.|kRrrrrrrrRRRRk..|.kRRRRRRRRkkkk..|..kkkkkkkk......|................|................|................',
-'fairing': '................|.......kkkk.....|.....kkbbbBk....|....kbbbbBBk....|...kbbbbBBkkk...|..kkkkkkkkkrrk..|.krrrrrrrrrrrk..|krrkkkkrrrrrrrk.|krkwwwkrrssrrRk.|krrkkkkrrrssrRk.|.krrrrrrrrrRRk..|..kRrrrrrrRRk...|...kkRRRRRkk....|.....kkkkk......|................|................',
-'seat': '................|................|................|............kkk.|..........kkddk.|........kkdddk..|.kkkkkkkddddk...|kddddddddddkk...|kdmmmmmdddkkrk..|kkdddddkkkrrRk..|.kkkkkkrrrRRk...|..kRRRRRRkkk....|...kkkkkk.......|................|................|................',
-'moto': '................|................|...........kk...|.kk......kbBk...|krrkk...kkkkkk..|kkkrrkkkrrrkrrk.|...kkkkrrrrrkwk.|....kgkkrrrrrk..|..kkkgkrrrrkkkk.|.kddkmkkrrkkddk.|kdkrdkmmkkkdrkdk|kdrgrkkkkkkrgrdk|kdkrdkgggkkdrkdk|.kddkkkkk..kddk.|..kk........kk..|................',
-'fuel_can_empty': '................|................|...kkkk....kk...|..kg..kkkkkgk...|..kk....kkkkk...|..kkkkkkkkkkkk..|.kggggggggggmk..|.kgkggggggkgmk..|.kggkggggkggmk..|.kgggkkkkgggmk..|.kgggkkkkgggmk..|.kggkggggkggmk..|.kgkggggggkgmk..|.kgmmmmmmmmmmk..|.kkkkkkkkkkkkk..|................',
-'sea_core': '.....kkkkkk.....|...kkoooookk....|..kobbbbbbook...|.kobbwwbbbbBok..|.kobwbbkkbbBok..|kobbbbkwwkbbBok.|kobbbkwbbkbbBok.|kobbkwbbbbkbBok.|kobbkbbbbbkBBok.|kobbbkbbBkbBBok.|kobbbbkkkkbBBok.|.kobbbbbbbBBok..|.koBBBBBBBBBok..|..koOBBBBBOok...|...kkooooOkk....|.....kkkkkk.....',
-'lava_core': '.....kkkkkk.....|...kkppppkkk....|..kpffffffRpk...|.kpffyyffffRpk..|.kpfyffkkffRpk..|kpffffkyyfkfRpk.|kpfffkyffkffRpk.|kpffkyfffffkRpk.|kpffkffffffkRpk.|kpfffkfffRkfRpk.|kpffffkkkkfRRpk.|.kpfffffffRRpk..|.kpRRRRRRRRRpk..|..kpdRRRRRdpk...|...kkppppdkk....|.....kkkkkk.....',
-}
-A['fuel_can_full'] = A['fuel_can_empty'].replace('g', 'r').replace('m', 'R')
-P['G'] = P['g']
-for n, a in A.items():
-    rows = [r.ljust(16, '.')[:16] for r in a.split('|')]
-    assert len(rows) == 16, (n, len(rows))
-    Image.fromarray(np.array([[(*P[c][:3], 0 if c == '.' else 255) for c in r] for r in rows], np.uint8)).save(f'{base}/textures/item/{n}.png')
-    open(f'{base}/models/item/{n}.json', 'w', newline='\n').write('{ "parent": "minecraft:item/generated", "textures": { "layer0": "yoyo-moto:item/%s" } }\n' % n)
-sheet = Image.new('RGBA', (16 * 9 * 6, 16 * 2 * 6), (139, 139, 139, 255))
-for i, n in enumerate(A): 
-    t = Image.open(f'{base}/textures/item/{n}.png').resize((96, 96), 0); sheet.paste(t, (i % 9 * 96, i // 9 * 96), t)
-sheet.save(os.path.join(base, '../../../../../build/icons-preview.png'))
+RAMP = {  # 描邊、暗、中、亮、反光
+    'iron': '353535 6b6b6b a2a2a2 d2d2d2 ffffff', 'steel': '1f1d22 38353c 524e57 716c77 9a95a1', 'red': '430a0a 7c1212 a91b1b d0312a f4736a',
+    'gold': '56370a 96600f d1921c f7cf45 fff6b5', 'copper': '4d2013 87402a b65c40 de8260 fbbf9c', 'black': '111013 201e23 2e2b32 403c45 5f5a66',
+    'glass': '17405c 2f6f95 57a2cc 92d2ec e6fbff', 'lava': '5a1504 a33208 dc5910 f98f1e ffe06a', 'obsidian': '170a27 301656 4b2484 7540bd b78af0',
+    'leather': '3a1d0f 63351c 8a4c29 ab6539 cf8b59', 'spark': 'b86a08 e89a10 ffd23c fff08a ffffff'}
+RAMP = {k: [tuple(bytes.fromhex(c)) + (255,) for c in v.split()] for k, v in RAMP.items()}
+
+class Icon:
+    def __init__(s): s.part, s.mat, s.fix = {}, [], {}
+    def add(s, mat, test):
+        s.mat.append(mat); n = len(s.mat) - 1
+        for y in range(16):
+            for x in range(16):
+                if test(x + .5, y + .5): s.part[x, y] = n; s.fix.pop((x, y), None)
+        return s
+    def rect(s, m, x0, y0, x1, y1): return s.add(m, lambda x, y: x0 <= x <= x1 and y0 <= y <= y1)
+    def disc(s, m, cx, cy, r, hole=0): return s.add(m, lambda x, y: hole <= math.hypot(x - cx, y - cy) <= r)
+    def poly(s, m, *p):
+        def inside(x, y):
+            c = False
+            for (ax, ay), (bx, by) in zip(p, p[1:] + p[:1]):
+                if (ay > y) != (by > y) and x < (bx - ax) * (y - ay) / (by - ay) + ax: c = not c
+            return c
+        return s.add(m, inside)
+    def diag(s, m, u0, v0, u1, v1):
+        """斜放的長方形：u 往右上，v 往右下，原點在正中間，像原版工具那樣。"""
+        def t(x, y):
+            u, v = ((x - 8) - (y - 8)) * .7071, ((x - 8) + (y - 8)) * .7071
+            return u0 <= u <= u1 and v0 <= v <= v1
+        return s.add(m, t)
+    def dot(s, tone, *pts):
+        for p in pts: s.fix[p] = tone
+        return s
+    def px(s, m, *pts): return s.add(m, lambda x, y: (int(x), int(y)) in pts)
+    def draw(s):
+        im = Image.new('RGBA', (16, 16)); g = s.part.get
+        rim = {p for p in s.part if any(g((p[0] + a, p[1] + b)) is None for a, b in ((1, 0), (-1, 0), (0, 1), (0, -1)))}
+        for (x, y), n in s.part.items():
+            r, b, l, t = g((x + 1, y)), g((x, y + 1)), g((x - 1, y)), g((x, y - 1))
+            if r is None or b is None: k = 0
+            elif l is None or t is None: k = 1
+            elif r != n and r < n or b != n and b < n: k = 1
+            elif l != n and l < n or t != n and t < n: k = 4
+            elif (x - 1, y) in rim or (x, y - 1) in rim: k = 4 if (x - 1, y) in rim and (x, y - 1) in rim or (x + y) % 3 else 3
+            elif (x + 1, y) in rim or (x, y + 1) in rim: k = 2
+            else: k = 3
+            im.putpixel((x, y), RAMP[s.mat[n]][s.fix.get((x, y), k)])
+        return im
+
+I = {}
+def new(n): I[n] = Icon(); return I[n]
+
+i = new('engine_piston'); i.diag('iron', -8, -1.5, 1, 1.5); i.disc('steel', 3.4, 12.6, 2.6, 1); i.diag('iron', 0, -4.4, 7.4, 4.4); i.diag('steel', 4.4, -4.4, 5.2, 4.4)
+i = new('cylinder'); i.rect('steel', 4, 2, 12, 15)
+for y in (3, 6, 9, 12): i.rect('iron', 2, y - 1, 14, y + 1)
+i.rect('copper', 5, 1, 11, 3); i.rect('steel', 6, 13, 10, 15)
+i = new('crankshaft'); i.diag('iron', -9, -1.3, 9, 1.3); i.diag('steel', -5.2, -2, -2.6, 5.4); i.diag('steel', 2.6, -2, 5.2, 5.4); i.diag('iron', -2.6, 2.4, 2.6, 5)
+i = new('gearbox')
+def gear(i, m, cx, cy, r, n, ph=0):
+    i.add(m, lambda x, y: math.hypot(x - cx, y - cy) <= r + (1.3 if math.cos(n * math.atan2(y - cy, x - cx) + ph) > .15 else 0))
+gear(i, 'iron', 6.5, 6.5, 4.4, 8); i.disc('steel', 6.5, 6.5, 1.6); gear(i, 'gold', 11.5, 11.5, 2.6, 4); i.disc('black', 11.5, 11.5, .8)
+i = new('ignition'); i.diag('steel', -7, -1.2, -3, 1.2); i.diag('copper', -3.4, -2.6, -.6, 2.6); i.diag('iron', -.6, -2.2, 4, 2.2); i.diag('red', 4, -1.4, 8, 1.4)
+i.px('spark', (1, 11), (2, 14), (4, 15), (0, 14), (1, 15)).dot(2, (1, 11), (4, 15)).dot(4, (1, 14))
+i = new('engine'); i.poly('steel', (2, 7), (14, 7), (15, 10), (15, 15), (1, 15), (1, 10)); i.poly('iron', (2, 1), (7, 1), (8, 8), (3, 8)); i.poly('iron', (9, 1), (14, 1), (13, 8), (8, 8))
+i.dot(1, (3, 3), (4, 3), (5, 3), (3, 5), (4, 5), (5, 5), (10, 3), (11, 3), (12, 3), (10, 5), (11, 5)); i.disc('iron', 5, 11.5, 2.5); i.disc('red', 11.5, 11.5, 1.6)
+i = new('frame'); i.poly('iron', (0, 5), (12, 3), (12, 6), (0, 8)); i.poly('iron', (2, 7), (5, 7), (9, 13), (7, 15)); i.poly('iron', (10, 5), (13, 5), (10, 15), (7, 15)); i.poly('steel', (11, 1), (14, 1), (16, 8), (13, 8)); i.disc('steel', 8, 13.5, 2.1)
+i = new('exhaust'); i.diag('iron', -9, 0, -1, 2.4); i.diag('iron', -3, -2.4, 7.4, 2.6); i.diag('steel', 5.6, -2.4, 7.8, 2.6); i.diag('copper', -3.4, -2.4, -2, 2.6)
+i = new('wheel'); i.disc('black', 8, 8, 7.6); i.disc('iron', 8, 8, 5.1, 3.6); i.add('steel', lambda x, y: math.hypot(x - 8, y - 8) < 3.6); i.add('iron', lambda x, y: math.hypot(x - 8, y - 8) < 4.4 and (abs(x - 8) < 1 or abs(y - 8) < 1)); i.disc('red', 8, 8, 1.2)
+i = new('front_fork'); i.diag('gold', -8.6, -4.4, 1.5, -1.6); i.diag('gold', -8.6, 1.6, 1.5, 4.4); i.diag('iron', 0, -4.4, 6.5, -1.6); i.diag('iron', 0, 1.6, 6.5, 4.4); i.diag('steel', 2.4, -5.2, 5, 5.2)
+i = new('fuel_tank'); i.poly('steel', (2, 11), (13, 11), (12, 14), (3, 14)); i.poly('red', (0, 11), (2, 8), (6, 4.6), (11, 4), (15, 6), (16, 9), (14, 12), (1, 12.6)); i.rect('iron', 8, 2, 12, 5)
+i.dot(4, (4, 9), (5, 9), (6, 9), (7, 8), (8, 8), (9, 8), (10, 8)).dot(1, (5, 10), (6, 10), (7, 10), (8, 9), (9, 9), (10, 9), (11, 9))
+i = new('fairing'); i.poly('glass', (3, 7), (6, 2), (9, 1), (12, 7)); i.poly('red', (0, 5), (3, 6), (11, 6), (16, 10), (14, 12), (10, 12), (8, 16), (4, 16), (2, 12), (0, 9))
+i.px('spark', (12, 9), (13, 9), (13, 10)).dot(4, (12, 9), (13, 9)).dot(3, (13, 10)); i.px('iron', (2, 9), (3, 9), (4, 10), (5, 10), (6, 11), (7, 11)).dot(4, (2, 9), (3, 9), (4, 10), (5, 10), (6, 11), (7, 11))
+i.px('black', (5, 13), (6, 13), (5, 14))
+i = new('seat'); i.poly('red', (2, 11), (12, 10), (12, 13), (4, 14)); i.poly('black', (0, 8), (2, 6.6), (7, 7.6), (10, 6), (12, 3), (15, 2), (16, 4), (14, 9), (11, 12), (3, 12), (0, 11))
+i.dot(4, (3, 8), (4, 8), (5, 9), (6, 9), (8, 9), (9, 8), (11, 6), (12, 5)).dot(1, (4, 10), (6, 10), (8, 10), (10, 9), (12, 7))
+i = new('moto')
+for x in (3.5, 12.5): i.disc('black', x, 11.5, 3.6); i.disc('iron', x, 11.5, 1.9); i.disc('black', x, 11.5, .6)
+i.poly('steel', (5.6, 8), (10, 8), (10, 13), (6.4, 13)); i.poly('gold', (10.8, 6), (12.2, 6), (13.2, 11), (12, 11)); i.poly('glass', (10, 5), (11, 1), (13, 1), (13, 5))
+i.poly('red', (0, 3), (3, 5), (6, 5.6), (8, 3.4), (12, 3.6), (15, 7), (12, 8), (10, 11), (7, 9.4), (5, 7.6), (2, 7)); i.px('black', (3, 5), (4, 5), (5, 5), (6, 5), (4, 6)).dot(3, (3, 5), (4, 5)); i.px('spark', (13, 6)).dot(4, (13, 6))
+i.px('iron', (8, 7), (9, 7), (10, 6)).dot(4, (8, 7), (9, 7), (10, 6))
+i = new('moto_key'); i.diag('iron', -9, -1.2, 1, 1.2); i.diag('iron', -7.6, 0, -5.8, 3.6); i.diag('iron', -4.4, 0, -2.8, 3.2); i.diag('red', 0, -3.8, 8, 3.8); i.disc('steel', 12, 4, 1.2)
+for n, m in (('fuel_can_empty', 'iron'), ('fuel_can_full', 'red')):
+    i = new(n); i.rect('steel', 4, 1, 11, 3); i.rect('steel', 4, 1, 6, 5); i.rect('steel', 9, 1, 11, 5); i.poly(m, (2, 5), (12, 5), (14, 7), (14, 15), (2, 15)); i.rect('gold', 11, 2, 14, 6)
+    i.dot(1, *[(a, a + 3) for a in range(4, 11)], *[(a, 17 - a) for a in range(4, 11)]).dot(4, *[(a - 1, a + 3) for a in range(5, 8)])
+for n, shell, orb in (('sea_core', 'gold', 'glass'), ('lava_core', 'obsidian', 'lava')):
+    i = new(n); i.poly(shell, (8, 0), (11, 2), (14, 2), (14, 5), (16, 8), (14, 11), (14, 14), (11, 14), (8, 16), (5, 14), (2, 14), (2, 11), (0, 8), (2, 5), (2, 2), (5, 2)); i.disc(orb, 8, 8, 4.8)
+    i.dot(1, (9, 10), (10, 9), (10, 10), (8, 11), (11, 8)).dot(4, (5, 6), (6, 5), (6, 6), (5, 7))
+
+if __name__ == '__main__':
+    for d in ('textures', 'models'): os.makedirs(f'{base}/{d}/item', exist_ok=True)
+    for n, i in I.items():
+        i.draw().save(f'{base}/textures/item/{n}.png')
+        with open(f'{base}/models/item/{n}.json', 'w', newline='\n') as f: json.dump({'parent': 'minecraft:item/generated', 'textures': {'layer0': 'yoyo-moto:item/' + n}}, f, indent=2); f.write('\n')

@@ -1,10 +1,34 @@
-# yoyo-moto
+# McMotor 隨行機車
 
-Minecraft 1.20.1 Fabric 模組。一台永遠屬於我、隨叫隨到的紅色跑車。by 大鼻子哥布林
+![McMotor](docs/img/cover.png)
+
+一台永遠屬於你、隨叫隨到、什麼地形都不用停下來的紅色跑車。Minecraft 1.20.1 Fabric 模組。by 大鼻子哥布林
+
+## 安裝
+1. 裝好 Minecraft 1.20.1 的 [Fabric Loader](https://fabricmc.net/use/installer/)（0.15 以上）。
+2. 下載 [Fabric API 1.20.1](https://modrinth.com/mod/fabric-api/versions?g=1.20.1)。
+3. 到[下載頁](https://github.com/Shift67/mc-moto/releases/latest)下載 `mcmotor-fabric-1.20.1-版本.jar`。
+4. 關掉遊戲，兩個 jar 都放進 `mods` 資料夾，再開遊戲。
+
+不用裝 Create。有裝的話，預設會改用 Create 的配方。
+
+## 怎麼玩
+- 做零件，組裝成「機車」，拿著按右鍵就永久綁定，並得到一把鑰匙
+- 鑰匙右鍵：叫車、收車。空白鍵：氮氣。潛行鍵：下車
+- 拿染料對車右鍵換色，拿滿油罐對車右鍵加油
+- 渡海核心讓車騎在水上，熔岩核心讓車騎在岩漿上
+
+![升級外觀](docs/img/upgrades.png)
+![渡海](docs/img/sea.png)
+![岩漿](docs/img/lava.png)
+![全部物品](docs/img/parts.png)
+
+## 開發
+模組內部的 id 是 `yoyo-moto`。
 
 - 規格：`yoyo-moto-spec.md`，之後追加的規格整理在 `docs/spec-additions.md`
 - 進度和更新紀錄：`CHANGELOG.md`
-- 可以玩的 jar：`releases/`，跟 Fabric API 一起放進 mods
+- 每一版的 jar：`releases/`
 
 ## 換一台電腦接著做
 1. 裝 Java 17（Eclipse Temurin）。

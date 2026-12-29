@@ -19,15 +19,18 @@ import java.util.List;
 
 /** 把 367 個方塊合併成四塊網格：車身、轉向組、前輪、後輪。看不到的面直接丟掉。 */
 public class MotoMesh {
-    static final int BODY = 0, STEER = 1, FRONT = 2, REAR = 3;
+    static final int BODY = 0, STEER = 1, FRONT = 2, REAR = 3, SEA = 4, LAVA = 5;
     // 順序要和 tools/make_textures.py 一樣
     private static final List<String> TILES = List.of("paint", "paint2", "tire", "tread", "rim", "pin", "disc", "metal", "gold", "dark",
-        "engine", "radiator", "frame", "chain", "vent", "white", "lamp", "glass", "screen", "rubber", "seat", "tail", "amber", "exh");
+        "engine", "radiator", "frame", "chain", "vent", "white", "lamp", "glass", "screen", "rubber", "seat", "tail", "amber", "exh", "sea", "seam", "lav", "obs");
+    private static final int PIN = 5;
+    /** 輪圈那圈紅線換成升級的顏色。 */
+    static final int PIN_STOCK = PIN, PIN_SEA = 24, PIN_LAVA = 26;
     /** 前後輪軸心，單位是 1/16 格。 */
     static final float FRONT_X = 13.6f, REAR_X = -12.6f, AXLE_Y = 5.6f;
 
     private static final int STRIDE = 24;
-    private final float[][] parts = new float[4][];
+    private final float[][] parts = new float[6][];
     public int quads;
 
     private static class Box {
@@ -49,25 +52,36 @@ public class MotoMesh {
 
     private static Vector3f vec(JsonArray a, float k) { return new Vector3f(a.get(0).getAsFloat() * k, a.get(1).getAsFloat() * k, a.get(2).getAsFloat() * k); }
 
-    static MotoMesh bake(Reader in) {
+    private static Box box(JsonObject o, int part, float side) {
+        Box b = new Box();
+        b.part = part;
+        b.tile = TILES.indexOf(o.get("mat").getAsString());
+        b.pos = vec(o.getAsJsonArray("pos"), 1).mul(1, 1, side);
+        b.half = vec(o.getAsJsonArray("size"), 0.5f);
+        Vector3f r = vec(o.getAsJsonArray("rot"), (float) Math.PI / 180).mul(side, side, 1);
+        b.rot = new Matrix3f().rotateZ(r.z).rotateY(r.y).rotateX(r.x);
+        b.inv = b.rot.transpose(new Matrix3f());
+        return b;
+    }
+
+    static MotoMesh bake(Reader in, Reader upgrades) {
         JsonObject json = JsonParser.parseReader(in).getAsJsonObject();
-        List<List<Box>> groups = List.of(new ArrayList<>(), new ArrayList<>(), new ArrayList<>(), new ArrayList<>());
+        List<List<Box>> groups = List.of(new ArrayList<>(), new ArrayList<>(), new ArrayList<>(), new ArrayList<>(), new ArrayList<>(), new ArrayList<>());
         int index = 0;
         for (JsonElement e : json.getAsJsonArray("boxes")) {
-            JsonObject o = e.getAsJsonObject();
-            Box b = new Box();
-            b.part = partOf(index);
-            b.tile = TILES.indexOf(o.get("mat").getAsString());
-            b.pos = vec(o.getAsJsonArray("pos"), 1);
-            b.half = vec(o.getAsJsonArray("size"), 0.5f);
-            Vector3f r = vec(o.getAsJsonArray("rot"), (float) Math.PI / 180);
-            b.rot = new Matrix3f().rotateZ(r.z).rotateY(r.y).rotateX(r.x);
-            b.inv = b.rot.transpose(new Matrix3f());
+            Box b = box(e.getAsJsonObject(), partOf(index), 1);
             groups.get(b.part).add(b);
             index++;
         }
+        JsonObject up = JsonParser.parseReader(upgrades).getAsJsonObject();
+        for (int part = SEA; part <= LAVA; part++)
+            for (JsonElement e : up.getAsJsonArray(part == SEA ? "sea" : "lava")) {
+                JsonObject o = e.getAsJsonObject();
+                groups.get(part).add(box(o, part, 1));
+                if (o.has("mirror")) groups.get(part).add(box(o, part, -1));
+            }
         MotoMesh mesh = new MotoMesh();
-        for (int p = 0; p < 4; p++) {
+        for (int p = 0; p < 6; p++) {
             List<float[]> out = new ArrayList<>();
             List<Box> boxes = groups.get(p);
             for (Box b : boxes) for (int f = 0; f < 6; f++) addFace(out, boxes, b, f);
@@ -115,7 +129,7 @@ public class MotoMesh {
         out.add(q);
     }
 
-    void draw(int part, PoseStack.Pose pose, VertexConsumer vc, int light, int paint, int paint2) {
+    void draw(int part, PoseStack.Pose pose, VertexConsumer vc, int light, int paint, int paint2, int pin) {
         float[] a = parts[part];
         Matrix4f m = pose.pose();
         Vector3f p = new Vector3f(), n = new Vector3f();
@@ -124,13 +138,14 @@ public class MotoMesh {
         for (int i = 0; i < a.length; i += STRIDE) {
             int tile = (int) a[i + 23];
             int rgb = tile == 0 ? paint : tile == 1 ? paint2 : 0xffffff;
-            int lit = tile == 16 || tile == 18 || tile == 21 ? LightTexture.FULL_BRIGHT : light; // 大燈、儀表、尾燈
+            int lit = tile == 16 || tile == 18 || tile == 21 || tile == 24 || tile == 26 || tile == PIN && pin != PIN ? LightTexture.FULL_BRIGHT : light; // 大燈、儀表、尾燈、升級部件
+            float du = tile == PIN ? (pin % 8 - PIN) / 8f : 0, dv = tile == PIN ? pin / 8 / 4f : 0;
             float r = (rgb >> 16 & 255) / 255f, g = (rgb >> 8 & 255) / 255f, b = (rgb & 255) / 255f;
             n.set(a[i + 20], a[i + 21], a[i + 22]).mul(pose.normal());
             if (cull && m.transformPosition(a[i], a[i + 1], a[i + 2], p).dot(n) >= 0) continue;
             for (int j = i; j < i + 20; j += 5) {
                 m.transformPosition(a[j], a[j + 1], a[j + 2], p);
-                vc.vertex(p.x, p.y, p.z, r, g, b, 1, a[j + 3], a[j + 4], OverlayTexture.NO_OVERLAY, lit, n.x, n.y, n.z);
+                vc.vertex(p.x, p.y, p.z, r, g, b, 1, a[j + 3] + du, a[j + 4] + dv, OverlayTexture.NO_OVERLAY, lit, n.x, n.y, n.z);
             }
         }
     }

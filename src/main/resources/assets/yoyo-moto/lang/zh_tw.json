@@ -16,7 +16,7 @@
   "item.yoyo-moto.fuel_tank": "油箱",
   "item.yoyo-moto.fairing": "整流罩",
   "item.yoyo-moto.seat": "座墊",
-  "itemGroup.yoyo-moto": "yoyo-moto 機車",
+  "itemGroup.yoyo-moto": "McMotor 機車",
   "entity.yoyo-moto.moto": "機車",
   "msg.yoyo-moto.stored": "機車收起來了",
   "msg.yoyo-moto.no_space": "腳下空間不夠，換個寬一點的地方",

@@ -32,6 +32,8 @@ class Scenarios {
             case "searange" -> { openWorld("ZZ_moto_test_sea"); sea(); mountAt(0.5, G, -12.5, 0); giveSea(); seaRange(); mountAt(0.5, G, -32.5, 0); ticks(85); seaFlow(); }
             case "seaunload" -> { openWorld("ZZ_moto_test_sea"); seaUnload(); }
             case "lava" -> { openWorld("ZZ_moto_test_lava"); lavaTest(); }
+            case "cover" -> { openWorld("ZZ_moto_test_cover"); coverShots(); }
+            case "upgrade" -> { openWorld("ZZ_moto_test_upgrade"); upgradeShots(); }
             case "seakill" -> { openWorld("ZZ_moto_test_seakill"); seaKill(); }
             case "seacheck" -> { openWorld("ZZ_moto_test_seakill"); seaCheck(); }
             default -> throw new IllegalArgumentException(part);
@@ -708,5 +710,36 @@ class Scenarios {
         check("岩漿路強制關閉再重開，全部變回岩漿", Paver.orphans - seen > 100 && ice() == 0 && diff(lw, snap(LX - SX, 0, LX + SX, SZ)) == 0, "載入時撿到 " + (Paver.orphans - seen) + " 塊");
         key(); if (client(MotoTest::bike) == null) key();
         check("重開後升級還在", client(() -> bike() != null && bike().hasSea() && bike().hasLava()), "");
+    }
+
+    // ---------------------------------------------------------------- 封面素材
+
+    /** 綠色背景的車（之後去背）和幾張遊玩畫面，給 tools/make_cover.py 用。 */
+    static void coverShots() throws Exception {
+        clientDo(() -> { mc.options.hideGui = true; mc.options.entityShadows().set(false); });
+        fill(-14, G - 1, -14, 14, G + 14, 14, Blocks.LIME_CONCRETE); fill(-13, G, -13, 13, G + 13, 13, Blocks.LIGHT);
+        mountAt(0.5, G, 0.5, 0); dismount(); server(p -> { p.getInventory().clearContent(); return null; });
+        clientDo(() -> mc.options.fov().set(30));
+        view(-3.6, G + 0.5, 4.2, -140, 9, "cut-front"); view(-5.4, G + 0.3, 0.6, -90, 6, "cut-side"); view(3.6, G + 0.7, -3.8, 42, 11, "cut-rear");
+        clientDo(() -> { mc.options.fov().set(70); mc.options.entityShadows().set(true); });
+        sea(); giveSea(); mountAt(0.5, G, -6.5, 0); giveSea(); server(p -> { p.getInventory().clearContent(); return null; });
+        clientDo(() -> mc.options.setCameraType(CameraType.THIRD_PERSON_BACK));
+        ride(70); clientDo(() -> { mc.player.setYRot(bike().getYRot() + 28); mc.player.setXRot(20); }); tapSpace(); ticks(9); shot("sea");
+        lavaSea(); mountAt(LX + 0.5, G, -6.5, 0); giveLava(); server(p -> { p.getInventory().clearContent(); return null; });
+        ride(70); clientDo(() -> { mc.player.setYRot(bike().getYRot() - 28); mc.player.setXRot(20); }); tapSpace(); ticks(9); shot("lava");
+        held.clear(); releaseKeys(); clientDo(() -> { mc.options.setCameraType(CameraType.FIRST_PERSON); mc.options.hideGui = false; });
+    }
+
+    /** 原廠、渡海、渡海加熔岩的外觀對照。 */
+    static void upgradeShots() throws Exception {
+        clientDo(() -> { mc.options.hideGui = true; mc.options.fov().set(30); });
+        fill(-14, G - 1, -14, 14, G - 1, 14, Blocks.SMOOTH_STONE); fill(-14, G, -14, 14, G + 8, 14, Blocks.AIR);
+        mountAt(0.5, G, 0.5, 0); dismount(); server(p -> { p.getInventory().clearContent(); return null; });
+        for (String s : new String[]{"stock", "sea", "both"}) {
+            if (s.equals("sea")) giveSea(); if (s.equals("both")) giveLava();
+            view(-3.6, G + 0.5, 4.2, -140, 9, s + "-front"); view(3.6, G + 0.9, -3.8, 42, 13, s + "-rear");
+            cmd("time set midnight"); view(-3.6, G + 0.5, 4.2, -140, 9, s + "-night"); cmd("time set noon"); ticks(5);
+        }
+        clientDo(() -> { mc.options.fov().set(70); mc.options.hideGui = false; });
     }
 }

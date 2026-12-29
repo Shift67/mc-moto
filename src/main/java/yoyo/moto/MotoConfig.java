@@ -96,7 +96,7 @@ public class MotoConfig {
     }
 
     private void save() throws Exception {
-        StringBuilder s = new StringBuilder("// yoyo-moto 設定檔。改完存檔，在遊戲裡輸入 /moto reload 就會套用，不用重開。\n{\n");
+        StringBuilder s = new StringBuilder("// McMotor 設定檔。改完存檔，在遊戲裡輸入 /moto reload 就會套用，不用重開。\n{\n");
         for (int i = 0; i < DEFS.length; i++) {
             s.append("  // ").append(DEFS[i][4]);
             if (options(i) == null) s.append("可以填 ").append(DEFS[i][2]).append(" 到 ").append(DEFS[i][3]).append("，");

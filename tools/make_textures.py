@@ -7,11 +7,12 @@ model = json.load(open(os.path.join(root, 'yoyo-moto-model.json'), encoding='utf
 out = os.path.join(root, 'src/main/resources/assets/yoyo-moto/textures')
 rng = np.random.default_rng(67)
 # 順序要和 MotoMesh.TILES 一樣，每種材質一格 16x16
-TILES = ['paint', 'paint2'] + list(model['materials'])
-FLAT = {'lamp', 'tail', 'screen', 'white', 'glass'}
+MATS = {**model['materials'], 'sea': '#55c8ff', 'seam': '#1f4f86', 'lav': '#ff8a1e', 'obs': '#2b1a3c'}  # 後四種是升級部件
+TILES = ['paint', 'paint2'] + list(MATS)
+FLAT = {'lamp', 'tail', 'screen', 'white', 'glass', 'sea', 'lav'}
 atlas = np.zeros((64, 128, 4), np.uint8)
 for i, m in enumerate(TILES):
-    c = np.array([235] * 3 if m.startswith('paint') else [int(model['materials'][m][k:k + 2], 16) for k in (1, 3, 5)], float)
+    c = np.array([235] * 3 if m.startswith('paint') else [int(MATS[m][k:k + 2], 16) for k in (1, 3, 5)], float)
     amp = 0.03 if m in FLAT or m.startswith('paint') else 0.09
     n = rng.choice([-1, -0.4, 0, 0, 0.4, 1], (16, 16, 1)) * amp
     t = np.clip(c * (1 + n) + n * 30, 0, 255)
@@ -23,9 +24,4 @@ for i, m in enumerate(TILES):
 atlas[48:, 112:] = 255  # 最後一格純白，光軌用
 Image.fromarray(atlas).save(os.path.join(out, 'entity/moto.png'))
 
-rows = ['................', '..........kkkk..', '.........krrrrk.', '........krrkkrrk', '........krk..krk', '........krrkkrrk',
-        '........krrrrrk.', '.......kskkkkk..', '......ksgk......', '.....ksgk.......', '....ksgk........', '...ksgk.........',
-        '..ksgsk.........', '..kggksk........', '..kkk.kk........', '................']
-pal = {'.': (0, 0, 0, 0), 'k': (28, 29, 32, 255), 'r': (200, 20, 28, 255), 's': (222, 224, 228, 255), 'g': (150, 154, 160, 255)}
-Image.fromarray(np.array([[pal[c] for c in r] for r in rows], np.uint8)).save(os.path.join(out, 'item/moto_key.png'))
 print(TILES)

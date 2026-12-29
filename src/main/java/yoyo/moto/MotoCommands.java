@@ -36,6 +36,6 @@ public class MotoCommands {
         try (InputStream in = Moto.class.getResourceAsStream("/CHANGELOG.md")) {
             if (in != null) log = new String(in.readAllBytes(), StandardCharsets.UTF_8).replaceFirst("(?s)^.*?(?=## v)", "").replaceAll("(?m)^#+ *", "").replaceAll("\\n{2,}", "\n").trim();
         } catch (Exception ignored) { }
-        return "yoyo-moto v" + v + "  by 大鼻子哥布林\n" + log;
+        return "McMotor v" + v + "  by 大鼻子哥布林\n" + log;
     }
 }
