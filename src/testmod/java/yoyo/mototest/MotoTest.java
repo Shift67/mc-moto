@@ -39,6 +39,9 @@ public class MotoTest implements ClientModInitializer {
     static volatile long ticks;
     static volatile Runnable onTick = () -> { };
     static final List<String> report = new ArrayList<>();
+    /** HIDE=1 時視窗縮到最小跑，不擋畫面；要截圖的情境不要用。 */
+    static final boolean HIDE = "1".equals(System.getProperty("moto.hide"));
+    static boolean hidden;
     static int failed;
     static String scenario = System.getProperty("moto.scenario");
     static final int G = -60; // 超平坦的地面高度
@@ -48,6 +51,7 @@ public class MotoTest implements ClientModInitializer {
         // 測試時不收真的鍵盤滑鼠，也不鎖住游標，這樣可以邊測邊用電腦
         ClientTickEvents.START_CLIENT_TICK.register(m -> {
             long w = m.getWindow().getWindow();
+            if (HIDE && !hidden) { hidden = true; org.lwjgl.glfw.GLFW.glfwIconifyWindow(w); }
             org.lwjgl.glfw.GLFW.glfwSetKeyCallback(w, null);
             org.lwjgl.glfw.GLFW.glfwSetCharModsCallback(w, null);
             org.lwjgl.glfw.GLFW.glfwSetCursorPosCallback(w, null);

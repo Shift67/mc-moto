@@ -15,13 +15,14 @@
 4. 量站著看車的 FPS，超過 5% 就照「沒過的」那條改
 
 **測試怎麼跑**
-- `tools/run_test.sh ride,climb,terrain,nitro,fall,park,recall,craft,fuel,look,sea,seaunload,lava` 一個遊戲跑完全部，大約 20 分鐘
+- `tools/run_test.sh ride,climb,terrain,nitro,fall,park,recall,craft,fuel,look,sea,seaunload,lava` 一個遊戲跑完全部，大約 20 分鐘，中途不要關遊戲視窗
 - `tools/run_test.sh seakill` 會在最後自己強制關遊戲。再把那次的 `saves` 和兩個 `*-before.txt` 複製到 seacheck 的測試資料夾，用 `KEEP=1` 跑 `seacheck`，驗重開後沒有殘留的冰和岩漿路
 
 **沒過的**
-- 規格驗收 11「站著看車 FPS 掉不超過 5%」：空的超平坦世界裡兩次單獨量到掉 14% 和 23%（每格畫面多 0.5 到 0.8 毫秒，原本約 290 到 370 FPS）。模組包裡本來 FPS 就比較低，比例會小一些，要回桌機量。還是超過的話，把模型改成放在顯示卡上的 VBO
+- 規格驗收 11「站著看車 FPS 掉不超過 5%」：空的超平坦世界裡三次單獨量到掉 14%、23%、9%（每格畫面多 0.2 到 0.8 毫秒，原本約 290 到 380 FPS）。模組包裡本來 FPS 就比較低，比例會小一些，要回桌機量。還是超過的話，把模型改成放在顯示卡上的 VBO
 
 **還沒測的（不能當成通過）**
+- `releases/` 裡的 jar 放進正式的遊戲啟動。自動測試跑的是同一份程式碼，但是在開發環境裡跑
 - 裝了 Create 的環境、5x5 動力合成器、REI 顯示
 - 完整模組包、Iris 光影、Create 火車、Immersive Aircraft 的空白鍵
 - 聲音實際聽起來如何（自動測試是靜音跑的，只確認音效有註冊）

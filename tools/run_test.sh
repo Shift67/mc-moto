@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # 開真的遊戲跑驗收。用法：tools/run_test.sh ride,climb,park
+# 前面加 HIDE=1 會把視窗縮到最小跑（會截圖的 ride、nitro、look 不要用）
 # 逗號隔開的情境在同一個遊戲裡依序跑。用空格隔開會同時開好幾個遊戲，很吃資源，平常不要用
 cd "$(dirname "$0")/.."
 export JAVA_HOME="${JAVA17:-C:/Program Files/Eclipse Adoptium/jdk-17.0.21.10002-hotspot}"
@@ -9,7 +10,7 @@ attrib -R "build/*" //S //D 2>/dev/null
 for s in "$@"; do
   d="$RUN/$s"; mkdir -p "$d"; [ -n "$KEEP" ] || rm -rf "$d/saves" "$d/screenshots" "$d"/result-*.txt
   printf 'pauseOnLostFocus:false\nonboardAccessibility:false\ntutorialStep:none\nrenderDistance:%s\nsimulationDistance:8\nmaxFps:120\nlang:zh_tw\nsoundCategory_master:0.0\nguiScale:2\nenableVsync:false\nskipMultiplayerWarning:true\nfov:0.0\n' "${RD:-8}" > "$d/options.txt"
-  ( cd "$d" && timeout "${LIMIT:-900}" "$JAVA_HOME/bin/java" "-Dmoto.scenario=$s" "@$(cygpath -m "$ROOT")/build/test-args.txt" > out.log 2>&1 ) &
+  ( cd "$d" && timeout "${LIMIT:-900}" "$JAVA_HOME/bin/java" "-Dmoto.scenario=$s" "-Dmoto.hide=$HIDE" "@$(cygpath -m "$ROOT")/build/test-args.txt" > out.log 2>&1 ) &
 done
 wait
 for s in "$@"; do echo "== $s"; cat "$RUN/$s/result-$s.txt" 2>/dev/null || tail -8 "$RUN/$s/out.log"
