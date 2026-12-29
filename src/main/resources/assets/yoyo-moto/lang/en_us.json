@@ -26,5 +26,9 @@
   "msg.yoyo-moto.bound": "機車是你的了，拿鑰匙按右鍵叫車",
   "msg.yoyo-moto.fuel_full": "油是滿的",
   "msg.yoyo-moto.refueled": "油加滿了",
-  "msg.yoyo-moto.fuel_low": "油剩不到兩成，記得加油"
+  "msg.yoyo-moto.fuel_low": "油剩不到兩成，記得加油",
+  "item.yoyo-moto.sea_core": "Sea Core",
+  "block.yoyo-moto.sea_ice": "Sea Road",
+  "msg.yoyo-moto.sea_done": "Your motorcycle can now ride on water",
+  "msg.yoyo-moto.sea_already": "This motorcycle already has a Sea Core"
 }

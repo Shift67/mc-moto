@@ -19,6 +19,7 @@ import java.io.Reader;
 
 public class MotoClient implements ClientModInitializer {
     @Override public void onInitializeClient() {
+        net.fabricmc.fabric.api.blockrenderlayer.v1.BlockRenderLayerMap.INSTANCE.putBlock(yoyo.moto.PavingBlock.ICE, net.minecraft.client.renderer.RenderType.translucent());
         EntityRendererRegistry.register(Moto.MOTO, MotoRenderer::new);
         ResourceManagerHelper.get(PackType.CLIENT_RESOURCES).registerReloadListener(new SimpleSynchronousResourceReloadListener() {
             @Override public ResourceLocation getFabricId() { return Moto.id("mesh"); }

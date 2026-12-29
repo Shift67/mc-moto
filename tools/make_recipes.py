@@ -20,6 +20,7 @@ BOTH = {  # 兩種模式擺法一樣，只換材料
     'front_fork': (['I I', 'G G'], {'I': M + 'iron_ingot', 'G': C + 'golden_sheet'}),
     'fuel_tank': (['UPU', 'UTU'], {'U': C + 'copper_sheet', 'P': C + 'fluid_pipe', 'T': C + 'fluid_tank'}),
     'fairing': (['IDI', 'ILI', 'GIG'], {'I': IRON, 'D': M + 'red_dye', 'L': M + 'redstone_lamp', 'G': M + 'glass_pane'}),
+    'sea_core': (['BMB', 'DHD', 'BMB'], {'B': C + 'brass_ingot', 'M': C + 'precision_mechanism', 'D': M + 'diamond_block', 'H': M + 'dragon_head'}),
     'fuel_can_empty': ([' S ', 'S S', ' S '], {'S': IRON}),  # 菱形，避開鐵地板門和鐵靴
 }
 CREATE = {

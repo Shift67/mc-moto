@@ -14,7 +14,11 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.FluidTags;
+import net.minecraft.world.level.material.FlowingFluid;
+import net.minecraft.world.level.material.FluidState;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -167,11 +171,32 @@ public class MotoEntity extends Entity {
         } else if (!isParked()) settle();
         nitro.tick();
         if (!level().isClientSide) burnFuel();
+        if (level() instanceof ServerLevel l) pave(l);
         if (!level().isClientSide) entityData.set(BOOST, nitro.active() && isVehicle());
         setDeltaMovement(Vec3.ZERO);
         if (level().isClientSide) clientTick.accept(this);
         clearFire();
         fallDistance = 0;
+    }
+
+    private BlockPos pavedAt;
+    /** 有渡海核心、有人騎的時候鋪冰。換格子就鋪，停著也每 5 刻續一次時間。 */
+    private void pave(ServerLevel l) {
+        if (!isVehicle() || !hasSea()) { pavedAt = null; return; }
+        if (blockPosition().equals(pavedAt) && tickCount % 5 != 0) return;
+        pavedAt = blockPosition();
+        Paver.pave(l, this, MotoConfig.local.radius(nitro.active()), MotoConfig.local.restoreTicks());
+    }
+
+    /** 這種液體的表面能不能當成地面。往下掉的瀑布不算，不然穿過瀑布會被拉到頂上。 */
+    private boolean rideable(FluidState f) {
+        return hasSea() && f.is(FluidTags.WATER) && !(f.hasProperty(FlowingFluid.FALLING) && f.getValue(FlowingFluid.FALLING));
+    }
+
+    /** 水或已經鋪好的路面，用來找車該浮在哪個高度。 */
+    private boolean supports(BlockPos p) {
+        BlockState s = level().getBlockState(p);
+        return s.getBlock() instanceof PavingBlock || rideable(s.getFluidState());
     }
 
     private void lerpTick() {
@@ -203,7 +228,7 @@ public class MotoEntity extends Entity {
 
     private void drive(LivingEntity rider) {
         MotoConfig cfg = MotoConfig.active;
-        double drag = isInWater() || isInLava() ? 0.35 : 1;
+        double drag = isInWater() && !hasSea() || isInLava() ? 0.35 : 1;
         setYRot(getYRot() + phys.control(Math.signum(rider.zza), Math.signum(rider.xxa), Fuel.topSpeed(cfg.maxSpeed(), fuel() <= 0), nitro.active() ? cfg.nitroMult() : 1, drag));
         phys.step(terrain, getYRot(), cfg.climb());
     }
@@ -220,12 +245,23 @@ public class MotoEntity extends Entity {
             for (VoxelShape shape : level().getBlockCollisions(MotoEntity.this, box))
                 for (AABB a : shape.toAabbs())
                     if (a.intersects(box)) top = Math.max(top, a.maxY);
+            if (hasSea()) for (BlockPos p : BlockPos.betweenClosed(BlockPos.containing(box.minX, box.minY, box.minZ), BlockPos.containing(box.maxX, box.maxY, box.maxZ)))
+                if (rideable(level().getFluidState(p))) top = Math.max(top, p.getY() + 1);
             return top;
         }
         @Override public boolean free(double x, double y0, double z, double y1) {
             return level().noCollision(MotoEntity.this, riddenBox(x, y0, z).setMaxY(y1).deflate(1e-3));
         }
-        @Override public double liquidSurface(double x, double y0, double y1, double z) { return Double.NEGATIVE_INFINITY; }
+        @Override public double liquidSurface(double x, double y0, double y1, double z) {
+            if (!hasSea()) return Double.NEGATIVE_INFINITY;
+            BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos(Mth.floor(x), 0, Mth.floor(z));
+            for (int y = Mth.floor(Math.max(y0, y1)), end = Mth.floor(Math.min(y0, y1)); y >= end; y--) {
+                if (!supports(p.setY(y))) continue;
+                while (supports(p.setY(y + 1))) y++; // 已經泡在水裡，找到水面
+                return y + 1;
+            }
+            return Double.NEGATIVE_INFINITY;
+        }
         @Override public void move(double dx, double dy, double dz, double nx, double nz) {
             Vec3 want = new Vec3(dx, dy, dz);
             if (nx != 0 || nz != 0) {
@@ -247,6 +283,18 @@ public class MotoEntity extends Entity {
             return InteractionResult.CONSUME;
         }
         if (p.getItemInHand(hand).is(ModItems.CAN_FULL)) return refuel(p, hand);
+        if (p.getItemInHand(hand).is(ModItems.SEA_CORE)) {
+            MotoState.Data d = data();
+            if (d == null) return InteractionResult.CONSUME;
+            p.displayClientMessage(Component.translatable(d.sea ? "msg.yoyo-moto.sea_already" : "msg.yoyo-moto.sea_done"), true);
+            if (!d.sea) {
+                d.sea = true;
+                apply(d);
+                if (!p.getAbilities().instabuild) p.getItemInHand(hand).shrink(1);
+                level().playSound(null, this, SoundEvents.CONDUIT_ACTIVATE, SoundSource.PLAYERS, 1, 1.2f);
+            }
+            return InteractionResult.CONSUME;
+        }
         if (p.getItemInHand(hand).getItem() instanceof DyeItem dye) {
             MotoState.Data d = data();
             if (d != null && d.color != dye.getDyeColor().getId()) {

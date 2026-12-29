@@ -58,6 +58,7 @@ public class Moto implements ModInitializer {
     @Override public void onInitialize() {
         MotoConfig.load();
         ModItems.register();
+        Paver.register();
         RecipeMode.register();
         MotoCommands.register();
 
