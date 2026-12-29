@@ -34,6 +34,7 @@ class Scenarios {
             case "lava" -> { openWorld("ZZ_moto_test_lava"); lavaTest(); }
             case "cover" -> { openWorld("ZZ_moto_test_cover"); coverShots(); }
             case "upgrade" -> { openWorld("ZZ_moto_test_upgrade"); upgradeShots(); }
+            case "held" -> { openWorld("ZZ_moto_test_held"); heldShots(); }
             case "seakill" -> { openWorld("ZZ_moto_test_seakill"); seaKill(); }
             case "seacheck" -> { openWorld("ZZ_moto_test_seakill"); seaCheck(); }
             default -> throw new IllegalArgumentException(part);
@@ -741,5 +742,20 @@ class Scenarios {
             cmd("time set midnight"); view(-3.6, G + 0.5, 4.2, -140, 9, s + "-night"); cmd("time set noon"); ticks(5);
         }
         clientDo(() -> { mc.options.fov().set(70); mc.options.hideGui = false; });
+    }
+
+    /** 拿在手上的近照，後面放亮綠色，有縫的話會透出來。 */
+    static void heldShots() throws Exception {
+        fill(-8, G, 6, 8, G + 10, 6, Blocks.LIME_CONCRETE); fill(-8, G, -4, 8, G + 8, 5, Blocks.AIR);
+        cmd("tp @p 0.5 " + G + " 3.5 0 0");
+        for (net.minecraft.world.item.Item it : new net.minecraft.world.item.Item[]{ModItems.KEY, ModItems.MOTO}) {
+            server(p -> { p.getInventory().clearContent(); p.getInventory().setItem(0, new net.minecraft.world.item.ItemStack(it)); return null; });
+            clientDo(() -> { mc.player.getInventory().selected = 0; }); ticks(30);
+            String n = it == ModItems.KEY ? "key" : "moto";
+            shot("held-" + n + "-first");
+            clientDo(() -> mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_FRONT)); ticks(5);
+            shot("held-" + n + "-third");
+            clientDo(() -> mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON)); ticks(5);
+        }
     }
 }

@@ -84,7 +84,7 @@ for x in (3.5, 12.5): i.disc('black', x, 11.5, 3.6); i.disc('iron', x, 11.5, 1.9
 i.poly('steel', (5.6, 8), (10, 8), (10, 13), (6.4, 13)); i.poly('gold', (10.8, 6), (12.2, 6), (13.2, 11), (12, 11)); i.poly('glass', (10, 5), (11, 1), (13, 1), (13, 5))
 i.poly('red', (0, 3), (3, 5), (6, 5.6), (8, 3.4), (12, 3.6), (15, 7), (12, 8), (10, 11), (7, 9.4), (5, 7.6), (2, 7)); i.px('black', (3, 5), (4, 5), (5, 5), (6, 5), (4, 6)).dot(3, (3, 5), (4, 5)); i.px('spark', (13, 6)).dot(4, (13, 6))
 i.px('iron', (8, 7), (9, 7), (10, 6)).dot(4, (8, 7), (9, 7), (10, 6))
-i = new('moto_key'); i.diag('iron', -9, -1.2, 1, 1.2); i.diag('iron', -7.6, 0, -5.8, 3.6); i.diag('iron', -4.4, 0, -2.8, 3.2); i.diag('red', 0, -3.8, 8, 3.8); i.disc('steel', 12, 4, 1.2)
+i = new('moto_key'); i.diag('red', 0, -3.8, 8, 3.8); i.diag('iron', -9, -1.2, 2, 1.2); i.diag('iron', -7.6, 0, -5.8, 3.6); i.diag('iron', -4.4, 0, -2.8, 3.2); i.disc('steel', 12, 4, 1.2)
 for n, m in (('fuel_can_empty', 'iron'), ('fuel_can_full', 'red')):
     i = new(n); i.rect('steel', 4, 1, 11, 3); i.rect('steel', 4, 1, 6, 5); i.rect('steel', 9, 1, 11, 5); i.poly(m, (2, 5), (12, 5), (14, 7), (14, 15), (2, 15)); i.rect('gold', 11, 2, 14, 6)
     i.dot(1, *[(a, a + 3) for a in range(4, 11)], *[(a, 17 - a) for a in range(4, 11)]).dot(4, *[(a - 1, a + 3) for a in range(5, 8)])
@@ -92,8 +92,24 @@ for n, shell, orb in (('sea_core', 'gold', 'glass'), ('lava_core', 'obsidian', '
     i = new(n); i.poly(shell, (8, 0), (11, 2), (14, 2), (14, 5), (16, 8), (14, 11), (14, 14), (11, 14), (8, 16), (5, 14), (2, 14), (2, 11), (0, 8), (2, 5), (2, 2), (5, 2)); i.disc(orb, 8, 8, 4.8)
     i.dot(1, (9, 10), (10, 9), (10, 10), (8, 11), (11, 8)).dot(4, (5, 6), (6, 5), (6, 6), (5, 7))
 
+# 原版 item/generated 的擺法，照抄
+SHOW = {'ground': ([0, 0, 0], [0, 2, 0], .5), 'head': ([0, 180, 0], [0, 13, 7], 1), 'thirdperson_righthand': ([0, 0, 0], [0, 3, 1], .55),
+        'firstperson_righthand': ([0, -90, 25], [1.13, 3.2, 1.13], .68), 'fixed': ([0, 180, 0], [0, 0, 0], 1)}
+
+def solid(n, im):
+    """每個像素一個實心小方塊。原版自動產生的薄片，正面和側邊之間會有細縫；這樣做每個角都共用同一個點，不會有縫。"""
+    on = {(x, y) for x in range(16) for y in range(16) if im.getpixel((x, y))[3]}
+    boxes = []
+    for x, y in sorted(on):
+        side = {'west': (-1, 0), 'east': (1, 0), 'up': (0, -1), 'down': (0, 1)}
+        f = ['north', 'south'] + [k for k, (a, b) in side.items() if (x + a, y + b) not in on]
+        boxes.append({'from': [x, 15 - y, 7.5], 'to': [x + 1, 16 - y, 8.5], 'faces': {k: {'uv': [x, y, x + 1, y + 1], 'texture': '#layer0'} for k in f}})
+    t = 'yoyo-moto:item/' + n
+    return {'gui_light': 'front', 'textures': {'particle': t, 'layer0': t}, 'elements': boxes,
+            'display': {k: {'rotation': r, 'translation': m, 'scale': [z] * 3} for k, (r, m, z) in SHOW.items()}}
+
 if __name__ == '__main__':
     for d in ('textures', 'models'): os.makedirs(f'{base}/{d}/item', exist_ok=True)
     for n, i in I.items():
-        i.draw().save(f'{base}/textures/item/{n}.png')
-        with open(f'{base}/models/item/{n}.json', 'w', newline='\n') as f: json.dump({'parent': 'minecraft:item/generated', 'textures': {'layer0': 'yoyo-moto:item/' + n}}, f, indent=2); f.write('\n')
+        im = i.draw(); im.save(f'{base}/textures/item/{n}.png')
+        with open(f'{base}/models/item/{n}.json', 'w', newline='\n') as f: json.dump(solid(n, im), f, separators=(',', ':')); f.write('\n')
