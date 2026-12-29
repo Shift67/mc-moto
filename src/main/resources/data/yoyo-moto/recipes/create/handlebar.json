@@ -8,22 +8,21 @@
   "type": "minecraft:crafting_shaped",
   "category": "misc",
   "pattern": [
-    "IAI",
-    "ASA",
-    "IAI"
+    " O ",
+    "LTL"
   ],
   "key": {
-    "I": {
-      "item": "minecraft:iron_ingot"
+    "O": {
+      "item": "create:speedometer"
     },
-    "A": {
-      "item": "create:andesite_alloy"
+    "L": {
+      "item": "yoyo-moto:black_leather"
     },
-    "S": {
-      "item": "create:shaft"
+    "T": {
+      "item": "yoyo-moto:steel_tube"
     }
   },
   "result": {
-    "item": "yoyo-moto:frame"
+    "item": "yoyo-moto:handlebar"
   }
 }

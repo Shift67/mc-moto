@@ -1,0 +1,32 @@
+{
+  "fabric:load_conditions": [
+    {
+      "condition": "yoyo-moto:recipe_mode",
+      "mode": "create"
+    }
+  ],
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " G ",
+    "PLP",
+    " W "
+  ],
+  "key": {
+    "G": {
+      "item": "minecraft:glass_pane"
+    },
+    "P": {
+      "item": "create:iron_sheet"
+    },
+    "L": {
+      "item": "minecraft:redstone_lamp"
+    },
+    "W": {
+      "item": "minecraft:redstone"
+    }
+  },
+  "result": {
+    "item": "yoyo-moto:headlight"
+  }
+}

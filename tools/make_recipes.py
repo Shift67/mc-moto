@@ -1,74 +1,93 @@
-"""產生 Create 和原版兩套配方。執行：python tools/make_recipes.py"""
-import json, os, shutil
-root = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'src/main/resources/data/yoyo-moto/recipes')
-C, M, Y = 'create:', 'minecraft:', 'yoyo-moto:'
-# Create 材料換成原版材料的對照
-SWAP = {C + 'iron_sheet': M + 'iron_ingot', C + 'copper_sheet': M + 'copper_ingot', C + 'golden_sheet': M + 'gold_ingot',
-        C + 'shaft': M + 'iron_nugget', C + 'andesite_alloy': M + 'andesite', C + 'fluid_pipe': M + 'copper_ingot',
-        C + 'fluid_tank': M + 'bucket', C + 'belt_connector': M + 'dried_kelp', C + 'cogwheel': M + 'repeater',
-        C + 'large_cogwheel': M + 'piston', C + 'andesite_casing': M + 'iron_block', C + 'electron_tube': M + 'redstone_torch',
-        C + 'precision_mechanism': M + 'comparator', C + 'brass_ingot': M + 'gold_ingot'}
-IRON = C + 'iron_sheet'
-BOTH = {  # 兩種模式擺法一樣，只換材料
-    'cylinder': ([' S ', 'SPS', ' U '], {'S': IRON, 'P': Y + 'engine_piston', 'U': C + 'copper_sheet'}),
-    'crankshaft': (['SAS', ' A ', ' S '], {'S': C + 'shaft', 'A': C + 'andesite_alloy'}),
-    'gearbox': (['GLG', ' K '], {'G': C + 'cogwheel', 'L': C + 'large_cogwheel', 'K': C + 'andesite_casing'}),
-    'ignition': (['T', 'U', 'R'], {'T': C + 'electron_tube', 'U': C + 'copper_sheet', 'R': M + 'redstone'}),
-    'frame': (['IAI', 'ASA', 'IAI'], {'I': M + 'iron_ingot', 'A': C + 'andesite_alloy', 'S': C + 'shaft'}),
-    'exhaust': (['SSS', 'PSS'], {'S': IRON, 'P': C + 'fluid_pipe'}),
-    'wheel': (['BIB', 'ISI', 'BIB'], {'B': C + 'belt_connector', 'I': IRON, 'S': C + 'shaft'}),
-    'front_fork': (['I I', 'G G'], {'I': M + 'iron_ingot', 'G': C + 'golden_sheet'}),
-    'fuel_tank': (['UPU', 'UTU'], {'U': C + 'copper_sheet', 'P': C + 'fluid_pipe', 'T': C + 'fluid_tank'}),
-    'fairing': (['IDI', 'ILI', 'GIG'], {'I': IRON, 'D': M + 'red_dye', 'L': M + 'redstone_lamp', 'G': M + 'glass_pane'}),
-    'sea_core': (['BMB', 'DHD', 'BMB'], {'B': C + 'brass_ingot', 'M': C + 'precision_mechanism', 'D': M + 'diamond_block', 'H': M + 'dragon_head'}),
-    'fuel_can_empty': ([' S ', 'S S', ' S '], {'S': IRON}),  # 菱形，避開鐵地板門和鐵靴
-}
-CREATE = {
-    'engine_piston': (['S', 'I'], {'S': IRON, 'I': M + 'iron_ingot'}),
-    'engine': (['_SIS_', 'CCBCC', 'STKMS', '_SPS_', '_OOO_'], {'S': IRON, 'I': Y + 'ignition', 'C': Y + 'cylinder', 'B': C + 'brass_casing',
-        'T': Y + 'gearbox', 'K': Y + 'crankshaft', 'M': C + 'precision_mechanism', 'P': C + 'fluid_pipe', 'O': C + 'copper_sheet'}),
-}
-# 原版模式調難過：要去過地獄（烈焰粉），整台車 11 顆鑽石，但不用打終界龍
-VANILLA = {
-    'engine_piston': (['III', ' P '], {'I': M + 'iron_ingot', 'P': M + 'piston'}),
-    'cylinder': (['IUI', 'IPI', 'IUI'], {'I': M + 'iron_ingot', 'U': M + 'copper_block', 'P': Y + 'engine_piston'}),
-    'crankshaft': (['SAS', ' A ', ' S '], {'S': M + 'iron_ingot', 'A': M + 'iron_block'}),
-    'gearbox': (['GLG', 'DKD', 'GLG'], {'G': M + 'repeater', 'L': M + 'piston', 'D': M + 'diamond', 'K': M + 'iron_block'}),
-    'ignition': ([' Q ', 'BUB', 'RRR'], {'Q': M + 'lightning_rod', 'B': M + 'blaze_powder', 'U': M + 'gold_block', 'R': M + 'redstone'}),
-    'engine': (['CIC', 'TBK', 'CMC'], {'C': Y + 'cylinder', 'I': Y + 'ignition', 'T': Y + 'gearbox', 'B': M + 'diamond_block', 'K': Y + 'crankshaft', 'M': M + 'comparator'}),
-    'frame': (['BIB', 'IBI', 'BIB'], {'B': M + 'iron_block', 'I': M + 'iron_ingot'}),
-    'exhaust': (['III', 'UHI'], {'I': M + 'iron_ingot', 'U': M + 'copper_block', 'H': M + 'hopper'}),
-    'wheel': (['SIS', 'IBI', 'SIS'], {'S': M + 'slime_ball', 'I': M + 'iron_ingot', 'B': M + 'iron_block'}),
-    'front_fork': (['IPI', 'G G'], {'I': M + 'iron_ingot', 'P': M + 'piston', 'G': M + 'gold_ingot'}),
-    'fuel_tank': (['UBU', 'UTU', 'UUU'], {'U': M + 'copper_ingot', 'B': M + 'copper_block', 'T': M + 'cauldron'}),
-}
-COMMON = {
-    'lava_core': (['OMO', 'BNB', 'OMO'], {'O': M + 'crying_obsidian', 'M': M + 'magma_cream', 'B': M + 'blaze_rod', 'N': M + 'netherite_ingot'}),
-    'seat': (['LLL', 'WWW'], {'L': M + 'leather', 'W': M + 'black_wool'}),
-    'moto': (['FTS', 'KEX', 'WRW'], {'F': Y + 'fairing', 'T': Y + 'fuel_tank', 'S': Y + 'seat', 'K': Y + 'front_fork', 'E': Y + 'engine', 'X': Y + 'exhaust', 'W': Y + 'wheel', 'R': Y + 'frame'}),
-}
+"""產生 Create 和原版兩套配方。執行：python tools/make_recipes.py
 
-def write(folder, name, pattern, key, mode):
-    r = {'type': 'minecraft:crafting_shaped', 'category': 'misc'}
-    if len(pattern) > 3: r = {'type': 'create:mechanical_crafting', 'acceptMirrored': False}
-    if mode: r = {'fabric:load_conditions': [{'condition': 'yoyo-moto:recipe_mode', 'mode': mode}], **r}
-    r['pattern'] = [p.replace('_', ' ') for p in pattern]
-    r['key'] = {k: {'item': v} for k, v in key.items()}
-    r['result'] = {'item': Y + name}
-    dump(folder, name, r)
+一行一個配方：物品 ×一次做幾個 | 由上到下每一列 | 代號
+底線是空格，×N 不寫就是 1 個。超過 3x3 的自動變成動力合成器配方。"""
+import json, os, re, shutil
+root = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'src/main/resources/data/yoyo-moto/recipes')
+
+COMMON = """
+black_leather ×4 | LL / LL / D_ | L=minecraft:leather, D=minecraft:black_dye
+spring | NNN / _N_ / NNN | N=minecraft:iron_nugget
+engine_piston | III / I_I / _T_ | I=minecraft:iron_ingot, T=yoyo-moto:steel_tube
+spark_plug | L / Q / F | L=minecraft:lightning_rod, Q=minecraft:quartz, F=minecraft:flint_and_steel
+radiator | BBB / BWB / BBB | B=minecraft:iron_bars, W=minecraft:water_bucket
+shock_absorber | S / T / S | S=yoyo-moto:spring, T=yoyo-moto:steel_tube
+wheel | KKK / KBK / KKK | K=minecraft:dried_kelp, B=minecraft:iron_block
+frame | BTT / TST / _TT | B=minecraft:iron_block, T=yoyo-moto:steel_tube, S=yoyo-moto:shock_absorber
+fairing | RGR / RHR / R_R | R=yoyo-moto:painted_panel, G=minecraft:black_stained_glass_pane, H=yoyo-moto:headlight
+exhaust | TT_ / TTT / __M | T=yoyo-moto:steel_tube, M=yoyo-moto:muffler
+moto | FTS / KEX / WRW | F=yoyo-moto:fairing, T=yoyo-moto:fuel_tank, S=yoyo-moto:seat, K=yoyo-moto:front_fork, E=yoyo-moto:engine, X=yoyo-moto:exhaust, W=yoyo-moto:wheel, R=yoyo-moto:frame
+moto_key | R / W / I | R=yoyo-moto:painted_panel, W=minecraft:redstone, I=minecraft:iron_ingot
+lava_core | OMO / BNB / OMO | O=minecraft:crying_obsidian, M=minecraft:magma_cream, B=minecraft:blaze_rod, N=minecraft:netherite_ingot
+"""
+VANILLA = """
+metal_sheet ×3 | III | I=minecraft:iron_ingot
+steel_tube ×3 | P / P / P | P=yoyo-moto:metal_sheet
+painted_panel ×8 | PPP / PDP / PPP | P=yoyo-moto:metal_sheet, D=minecraft:red_dye
+gear | _I_ / INI / _I_ | I=minecraft:iron_ingot, N=minecraft:iron_nugget
+cylinder | P_P / PKP / P_P | P=yoyo-moto:metal_sheet, K=yoyo-moto:engine_piston
+crankshaft | TI_ / _T_ / _IT | T=yoyo-moto:steel_tube, I=minecraft:iron_ingot
+gearbox | PGP / GAG / PCP | P=yoyo-moto:metal_sheet, G=yoyo-moto:gear, A=yoyo-moto:steel_tube, C=minecraft:chain
+ignition | SWS / UEU / SWS | S=yoyo-moto:spark_plug, W=minecraft:redstone, U=minecraft:copper_ingot, E=minecraft:comparator
+crankcase | III / IBI / III | I=minecraft:iron_ingot, B=minecraft:iron_block
+engine | CIC / GEK / CRC | C=yoyo-moto:cylinder, I=yoyo-moto:ignition, G=yoyo-moto:gearbox, E=yoyo-moto:crankcase, K=yoyo-moto:crankshaft, R=yoyo-moto:radiator
+brake_disc | _P_ / PNP / _P_ | P=yoyo-moto:metal_sheet, N=minecraft:iron_nugget
+handlebar | _O_ / LTL | O=minecraft:clock, L=yoyo-moto:black_leather, T=yoyo-moto:steel_tube
+front_fork | GHG / S_S / TDT | G=minecraft:gold_ingot, H=yoyo-moto:handlebar, S=yoyo-moto:shock_absorber, T=yoyo-moto:steel_tube, D=yoyo-moto:brake_disc
+fuel_tank | RVR / RBR / _R_ | R=yoyo-moto:painted_panel, V=minecraft:iron_trapdoor, B=minecraft:bucket
+headlight | _G_ / PLP / _W_ | G=minecraft:glass_pane, P=yoyo-moto:metal_sheet, L=minecraft:redstone_lamp, W=minecraft:redstone
+seat | LLL / WWW / PPE | L=yoyo-moto:black_leather, W=minecraft:white_wool, P=yoyo-moto:metal_sheet, E=minecraft:redstone_torch
+muffler | PPP / WWW / PPP | P=yoyo-moto:metal_sheet, W=minecraft:white_wool
+fuel_can_empty | TPP / P_P / PPP | T=yoyo-moto:steel_tube, P=yoyo-moto:metal_sheet
+sea_core | BMB / DHD / BMB | B=minecraft:gold_ingot, M=minecraft:comparator, D=minecraft:diamond_block, H=minecraft:dragon_head
+"""
+CREATE = """
+steel_tube ×3 | P / P / P | P=create:iron_sheet
+painted_panel ×8 | PPP / PDP / PPP | P=create:iron_sheet, D=minecraft:red_dye
+gear | _I_ / INI / _I_ | I=minecraft:iron_ingot, N=create:shaft
+cylinder | P_P / PKP / P_P | P=create:iron_sheet, K=yoyo-moto:engine_piston
+crankshaft | TI_ / _T_ / _IT | T=create:shaft, I=minecraft:iron_ingot
+gearbox | PGP / GAG / PCP | P=create:iron_sheet, G=yoyo-moto:gear, A=create:shaft, C=minecraft:chain
+ignition | SWS / UEU / SWS | S=yoyo-moto:spark_plug, W=minecraft:redstone, U=create:copper_sheet, E=create:electron_tube
+crankcase | III / IBI / III | I=minecraft:iron_ingot, B=create:brass_casing
+engine | _PIP_ / CCECC / PRKGP / _PMP_ / _OOO_ | P=create:iron_sheet, I=yoyo-moto:ignition, C=yoyo-moto:cylinder, E=yoyo-moto:crankcase, R=yoyo-moto:radiator, K=yoyo-moto:crankshaft, G=yoyo-moto:gearbox, M=create:precision_mechanism, O=create:copper_sheet
+brake_disc | _P_ / PNP / _P_ | P=create:iron_sheet, N=minecraft:iron_nugget
+handlebar | _O_ / LTL | O=create:speedometer, L=yoyo-moto:black_leather, T=yoyo-moto:steel_tube
+front_fork | GHG / S_S / TDT | G=create:golden_sheet, H=yoyo-moto:handlebar, S=yoyo-moto:shock_absorber, T=yoyo-moto:steel_tube, D=yoyo-moto:brake_disc
+fuel_tank | RVR / RBR / _R_ | R=yoyo-moto:painted_panel, V=create:fluid_valve, B=create:fluid_tank
+headlight | _G_ / PLP / _W_ | G=minecraft:glass_pane, P=create:iron_sheet, L=minecraft:redstone_lamp, W=minecraft:redstone
+seat | LLL / WWW / PPE | L=yoyo-moto:black_leather, W=minecraft:white_wool, P=create:iron_sheet, E=minecraft:redstone_torch
+muffler | PPP / WWW / PPP | P=create:iron_sheet, W=minecraft:white_wool
+fuel_can_empty | TPP / P_P / PPP | T=yoyo-moto:steel_tube, P=create:iron_sheet
+sea_core | BMB / DHD / BMB | B=create:brass_ingot, M=create:precision_mechanism, D=minecraft:diamond_block, H=minecraft:dragon_head
+"""
+
+def parse(text):
+    for line in text.strip().splitlines():
+        head, rows, keys = (x.strip() for x in line.split('|'))
+        name, count = re.fullmatch(r'(\w+)(?: ×(\d+))?', head).groups()
+        rows = rows.split(' / '); key = dict(x.strip().split('=') for x in keys.split(','))
+        assert len({len(r) for r in rows}) == 1, line
+        assert set(''.join(rows)) - {'_'} == set(key), line
+        yield name, int(count or 1), [r.replace('_', ' ') for r in rows], key
+
+def write(folder, mode, text):
+    for name, count, rows, key in parse(text):
+        r = {'fabric:load_conditions': [{'condition': 'yoyo-moto:recipe_mode', 'mode': mode}]} if mode else {}
+        if len(rows) > 3: r.update(type='create:mechanical_crafting', acceptMirrored=False)
+        else: r.update(type='minecraft:crafting_shaped', category='misc')
+        r['pattern'] = rows
+        r['key'] = {k: {'item': v} for k, v in key.items()}
+        r['result'] = {'item': 'yoyo-moto:' + name, **({'count': count} if count > 1 else {})}
+        dump(folder, name, r)
 
 def dump(folder, name, r):
     os.makedirs(os.path.join(root, folder), exist_ok=True)
     with open(os.path.join(root, folder, name + '.json'), 'w', encoding='utf-8', newline='\n') as f:
         json.dump(r, f, ensure_ascii=False, indent=2); f.write('\n')
 
-for d in ('create', 'vanilla'): shutil.rmtree(os.path.join(root, d), ignore_errors=True)
-for n, (p, k) in BOTH.items():
-    write('create', n, p, k, 'create')
-    if n not in VANILLA: write('vanilla', n, p, {a: SWAP.get(b, b) for a, b in k.items()}, 'vanilla')
-for n, (p, k) in CREATE.items(): write('create', n, p, k, 'create')
-for n, (p, k) in VANILLA.items(): write('vanilla', n, p, k, 'vanilla')
-for n, (p, k) in COMMON.items(): write('.', n, p, k, None)
-dump('.', 'moto_key', {'type': 'minecraft:crafting_shapeless', 'category': 'misc', 'ingredients': [{'item': M + i} for i in ('iron_ingot', 'stick', 'redstone')], 'result': {'item': Y + 'moto_key'}})
-fuel = [{'item': M + 'charcoal'}, {'item': M + 'coal'}]
-dump('.', 'fuel_can_full', {'type': 'minecraft:crafting_shapeless', 'category': 'misc', 'ingredients': [{'item': Y + 'fuel_can_empty'}] + [fuel] * 8, 'result': {'item': Y + 'fuel_can_full'}})
+if __name__ == '__main__':
+    shutil.rmtree(root, ignore_errors=True)  # 全部重產，換了資料夾的舊檔才不會留著
+    write('.', None, COMMON); write('vanilla', 'vanilla', VANILLA); write('create', 'create', CREATE)
+    fuel = [{'item': 'minecraft:charcoal'}, {'item': 'minecraft:coal'}]
+    dump('.', 'fuel_can_full', {'type': 'minecraft:crafting_shapeless', 'category': 'misc', 'ingredients': [{'item': 'yoyo-moto:fuel_can_empty'}] + [fuel] * 8, 'result': {'item': 'yoyo-moto:fuel_can_full'}})

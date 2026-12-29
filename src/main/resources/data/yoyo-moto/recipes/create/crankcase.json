@@ -2,28 +2,25 @@
   "fabric:load_conditions": [
     {
       "condition": "yoyo-moto:recipe_mode",
-      "mode": "vanilla"
+      "mode": "create"
     }
   ],
   "type": "minecraft:crafting_shaped",
   "category": "misc",
   "pattern": [
-    "SIS",
+    "III",
     "IBI",
-    "SIS"
+    "III"
   ],
   "key": {
-    "S": {
-      "item": "minecraft:slime_ball"
-    },
     "I": {
       "item": "minecraft:iron_ingot"
     },
     "B": {
-      "item": "minecraft:iron_block"
+      "item": "create:brass_casing"
     }
   },
   "result": {
-    "item": "yoyo-moto:wheel"
+    "item": "yoyo-moto:crankcase"
   }
 }

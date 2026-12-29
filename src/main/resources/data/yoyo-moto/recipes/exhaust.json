@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "TT ",
+    "TTT",
+    "  M"
+  ],
+  "key": {
+    "T": {
+      "item": "yoyo-moto:steel_tube"
+    },
+    "M": {
+      "item": "yoyo-moto:muffler"
+    }
+  },
+  "result": {
+    "item": "yoyo-moto:exhaust"
+  }
+}

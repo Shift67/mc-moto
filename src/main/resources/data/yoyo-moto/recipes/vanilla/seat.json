@@ -1,0 +1,32 @@
+{
+  "fabric:load_conditions": [
+    {
+      "condition": "yoyo-moto:recipe_mode",
+      "mode": "vanilla"
+    }
+  ],
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "LLL",
+    "WWW",
+    "PPE"
+  ],
+  "key": {
+    "L": {
+      "item": "yoyo-moto:black_leather"
+    },
+    "W": {
+      "item": "minecraft:white_wool"
+    },
+    "P": {
+      "item": "yoyo-moto:metal_sheet"
+    },
+    "E": {
+      "item": "minecraft:redstone_torch"
+    }
+  },
+  "result": {
+    "item": "yoyo-moto:seat"
+  }
+}

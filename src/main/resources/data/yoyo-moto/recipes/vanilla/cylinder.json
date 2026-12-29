@@ -8,18 +8,15 @@
   "type": "minecraft:crafting_shaped",
   "category": "misc",
   "pattern": [
-    "IUI",
-    "IPI",
-    "IUI"
+    "P P",
+    "PKP",
+    "P P"
   ],
   "key": {
-    "I": {
-      "item": "minecraft:iron_ingot"
-    },
-    "U": {
-      "item": "minecraft:copper_block"
-    },
     "P": {
+      "item": "yoyo-moto:metal_sheet"
+    },
+    "K": {
       "item": "yoyo-moto:engine_piston"
     }
   },

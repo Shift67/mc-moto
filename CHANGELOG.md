@@ -1,6 +1,22 @@
 # 更新紀錄
 
-## 交接（2026-12-29 下午，五個階段的功能都做完，停在 v0.8）
+## 交接（2026-12-29 16:00，v0.9 做到一半，在 `wip/v0.9` 分支；main 還是 v0.8）
+**v0.9 做完的**
+- 14 種新物品：圖示、中英文名稱、說明。拿手上、丟地上在遊戲裡拍照看過
+- 配方全部換成新規格，由 `tools/make_recipes.py` 產生，可以設定一次做幾個。渡海核心、熔岩核心、滿油罐沒變
+- 沒裝 Create：三種配方模式各用真的工作台把 33 個配方全合一次，做到整台車，全過。沒有互撞，也沒撞原版（含三個鐵錠一橫列），水桶會還空桶。/reload 後只剩該模式的配方，log 沒有配方錯誤
+
+**還沒測、還沒做的**
+- 裝 Create 0.5.1-j 的那套和 5x5：測試寫好了，16:00 前沒有拿到結果，算沒測
+- v0.8 舊存檔：沒測
+- 合成表圖、README、下載頁、`docs/spec-additions.md` 還是舊配方。v0.9 的 jar 還沒做
+
+**下一步從這裡開始**
+1. Create：把 create-fabric-0.5.1-j-build.1631 的 jar 放進「測試資料夾/craft,guide/mods」，跑 `GRADLE_ARGS=-Ploader_version=0.16.9 tools/run_test.sh craft,guide`。它要 Fabric Loader 0.16.3 以上
+2. 舊存檔：在另一個資料夾簽出 v0.8（d3b011f），用 `docs/mkold-v0.8-Scenarios.java.txt` 蓋掉它的 `Scenarios.java`，跑 `mkold`，把做出來的存檔複製到 v0.9 的 old08 測試資料夾，用 `KEEP=1` 跑 `old08`。完成後刪掉那個 txt
+3. 更新合成表圖、README、下載頁、規格，跑 `tools/release.sh`，合進 main
+
+## v0.8 的交接
 **做完的**
 - v0.1 騎乘、爬坡、停車、綁定、收放
 - v0.2 氮氣

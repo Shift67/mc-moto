@@ -1,0 +1,28 @@
+{
+  "fabric:load_conditions": [
+    {
+      "condition": "yoyo-moto:recipe_mode",
+      "mode": "vanilla"
+    }
+  ],
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " O ",
+    "LTL"
+  ],
+  "key": {
+    "O": {
+      "item": "minecraft:clock"
+    },
+    "L": {
+      "item": "yoyo-moto:black_leather"
+    },
+    "T": {
+      "item": "yoyo-moto:steel_tube"
+    }
+  },
+  "result": {
+    "item": "yoyo-moto:handlebar"
+  }
+}

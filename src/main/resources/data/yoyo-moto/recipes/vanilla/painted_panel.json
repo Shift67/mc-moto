@@ -2,31 +2,26 @@
   "fabric:load_conditions": [
     {
       "condition": "yoyo-moto:recipe_mode",
-      "mode": "create"
+      "mode": "vanilla"
     }
   ],
   "type": "minecraft:crafting_shaped",
   "category": "misc",
   "pattern": [
-    "IDI",
-    "ILI",
-    "GIG"
+    "PPP",
+    "PDP",
+    "PPP"
   ],
   "key": {
-    "I": {
-      "item": "create:iron_sheet"
+    "P": {
+      "item": "yoyo-moto:metal_sheet"
     },
     "D": {
       "item": "minecraft:red_dye"
-    },
-    "L": {
-      "item": "minecraft:redstone_lamp"
-    },
-    "G": {
-      "item": "minecraft:glass_pane"
     }
   },
   "result": {
-    "item": "yoyo-moto:fairing"
+    "item": "yoyo-moto:painted_panel",
+    "count": 8
   }
 }

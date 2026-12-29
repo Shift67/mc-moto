@@ -28,7 +28,9 @@ public class ModItems {
     public static final Item LAVA_CORE = add("lava_core", new Item(new Item.Properties().stacksTo(1).fireResistant().rarity(net.minecraft.world.item.Rarity.EPIC)));
     static {
         for (String part : new String[]{"engine_piston", "cylinder", "crankshaft", "gearbox", "ignition", "engine",
-            "frame", "exhaust", "wheel", "front_fork", "fuel_tank", "fairing", "seat"})
+            "frame", "exhaust", "wheel", "front_fork", "fuel_tank", "fairing", "seat",
+            "metal_sheet", "steel_tube", "painted_panel", "black_leather", "spring", "gear", "spark_plug", "radiator",
+            "crankcase", "shock_absorber", "brake_disc", "handlebar", "headlight", "muffler"})
             add(part, new Item(new Item.Properties()));
     }
 

@@ -5,7 +5,7 @@ R = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 A = os.path.join(R, 'src/main/resources/assets/yoyo-moto')
 L = json.load(open(A + '/lang/zh_tw.json', encoding='utf-8'))
 ROWS = [('整車和道具', 'moto moto_key fuel_can_empty fuel_can_full'), ('升級核心', 'sea_core lava_core'),
-        ('引擎小零件', 'engine_piston cylinder crankshaft gearbox ignition'), ('大零件', 'engine frame exhaust wheel front_fork fuel_tank fairing seat')]
+        ('基本材料', 'metal_sheet steel_tube painted_panel black_leather'), ('引擎零件', 'engine_piston cylinder crankshaft gearbox ignition gear spark_plug radiator crankcase'), ('車身零件', 'spring shock_absorber brake_disc handlebar headlight muffler'), ('大零件', 'engine frame exhaust wheel front_fork fuel_tank fairing seat')]
 F = lambda n, b=True: ImageFont.truetype('C:/Windows/Fonts/msjhbd.ttc' if b else 'C:/Windows/Fonts/msjh.ttc', n)
 C, H, COLS, PAD = 170, 190, 5, 40
 W = PAD * 2 + C * COLS

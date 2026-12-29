@@ -8,12 +8,15 @@
   "type": "minecraft:crafting_shaped",
   "category": "misc",
   "pattern": [
-    " S ",
-    "S S",
-    " S "
+    "TPP",
+    "P P",
+    "PPP"
   ],
   "key": {
-    "S": {
+    "T": {
+      "item": "yoyo-moto:steel_tube"
+    },
+    "P": {
       "item": "create:iron_sheet"
     }
   },

@@ -25,6 +25,7 @@ class Scenarios {
             case "recall" -> { openWorld("ZZ_moto_test_recall"); recallTest(); }
             case "nitro" -> { openWorld("ZZ_moto_test_nitro"); nitroTest(); }
             case "oldsave" -> oldsaveTest();
+            case "old08" -> old08Test();
             case "craft" -> { openWorld("ZZ_moto_test_craft"); craftTest(); }
             case "fuel" -> { openWorld("ZZ_moto_test_fuel"); fuelTest(); }
             case "look" -> { openWorld("ZZ_moto_test_look"); lookTest(); }
@@ -34,6 +35,7 @@ class Scenarios {
             case "lava" -> { openWorld("ZZ_moto_test_lava"); lavaTest(); }
             case "cover" -> { openWorld("ZZ_moto_test_cover"); coverShots(); }
             case "upgrade" -> { openWorld("ZZ_moto_test_upgrade"); upgradeShots(); }
+            case "newitems" -> { openWorld("ZZ_moto_test_held"); newItems(); }
             case "held" -> { openWorld("ZZ_moto_test_held"); heldShots(); }
             case "fps" -> { openWorld("ZZ_moto_test_fps"); fpsTest(); }
             case "extra" -> { openWorld("ZZ_moto_test_extra"); extraTest(); }
@@ -290,49 +292,109 @@ class Scenarios {
 
     // ---------------------------------------------------------------- 配方
 
-    /** 照配方的擺法放材料，確認只會做出這一樣東西。 */
-    static net.minecraft.world.item.ItemStack craft(net.minecraft.server.level.ServerPlayer p, String id, Map<String, Integer> bag, List<String> bad) {
-        var rm = srv().getRecipeManager();
-        net.minecraft.world.item.crafting.CraftingRecipe r = null;
-        for (var x : rm.getAllRecipesFor(net.minecraft.world.item.crafting.RecipeType.CRAFTING))
-            if (x.getId().getNamespace().equals("yoyo-moto") && x.getId().getPath().replaceAll(".*/", "").equals(id)) {
-                if (r != null) bad.add(id + " 有兩份配方");
-                r = x;
-            }
-        if (r == null) { bad.add(id + " 沒有配方"); return net.minecraft.world.item.ItemStack.EMPTY; }
-        var menu = new net.minecraft.world.inventory.CraftingMenu(0, p.getInventory());
+    static net.minecraft.world.item.crafting.CraftingRecipe find(String id) {
+        for (var x : srv().getRecipeManager().getAllRecipesFor(net.minecraft.world.item.crafting.RecipeType.CRAFTING))
+            if (x.getId().getNamespace().equals("yoyo-moto") && x.getId().getPath().replaceAll(".*/", "").equals(id)) return x;
+        return null;
+    }
+    static String itemId(net.minecraft.world.item.ItemStack st) { return net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(st.getItem()).toString(); }
+
+    /** 合成過程的帳：手上有哪些零件、用掉哪些原料、合過哪些配方、出了什麼錯。 */
+    static class Book { Map<String, Integer> bag = new TreeMap<>(), raw = new TreeMap<>(); Set<String> done = new TreeSet<>(); List<String> bad = new ArrayList<>(); int crafts; }
+
+    /** 零件不夠就先往下做，再用真的工作台介面放材料、拿成品。 */
+    static void make(net.minecraft.server.level.ServerPlayer p, String id, Book k) {
+        var r = find(id);
+        if (r == null) { k.bad.add(id + " 沒有配方"); return; }
+        Map<String, Integer> need = new TreeMap<>();
+        for (var ing : r.getIngredients()) if (!ing.isEmpty()) need.merge(itemId(ing.getItems()[0]), 1, Integer::sum);
+        for (var e : need.entrySet()) if (e.getKey().startsWith("yoyo-moto:"))
+            for (int guard = 0; k.bag.getOrDefault(e.getKey(), 0) < e.getValue() && guard < 20; guard++) make(p, e.getKey().substring(10), k);
+        for (var e : need.entrySet()) {
+            if (!e.getKey().startsWith("yoyo-moto:")) { k.raw.merge(e.getKey(), e.getValue(), Integer::sum); continue; }
+            int left = k.bag.getOrDefault(e.getKey(), 0) - e.getValue();
+            if (left < 0) { k.bad.add(id + " 缺 " + e.getKey()); return; }
+            k.bag.put(e.getKey(), left);
+        }
+        var menu = new net.minecraft.world.inventory.CraftingMenu(0, p.getInventory(), net.minecraft.world.inventory.ContainerLevelAccess.create(p.level(), p.blockPosition()));
+        int w = r instanceof net.minecraft.world.item.crafting.ShapedRecipe sr ? sr.getWidth() : 3, i = 0; boolean water = false;
         var grid = new net.minecraft.world.inventory.TransientCraftingContainer(menu, 3, 3);
-        int w = r instanceof net.minecraft.world.item.crafting.ShapedRecipe sr ? sr.getWidth() : 3, i = 0;
         for (var ing : r.getIngredients()) {
-            if (!ing.isEmpty()) {
-                var st = ing.getItems()[0].copy(); st.setCount(1);
-                grid.setItem(i / w * 3 + i % w, st);
-                String k = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(st.getItem()).toString();
-                if (k.startsWith("yoyo-moto:")) {
-                    int have = bag.getOrDefault(k, 0);
-                    if (have < 1) bad.add(id + " 缺 " + k); else bag.put(k, have - 1);
-                }
-            }
+            if (!ing.isEmpty()) { var st = ing.getItems()[0].copy(); st.setCount(1); water |= st.is(net.minecraft.world.item.Items.WATER_BUCKET); grid.setItem(i / w * 3 + i % w, st); }
             i++;
         }
-        var hits = rm.getRecipesFor(net.minecraft.world.item.crafting.RecipeType.CRAFTING, grid, p.level());
-        if (hits.size() != 1) bad.add(id + " 跟別的配方撞到：" + hits.stream().map(h -> h.getId().toString()).toList());
-        var out = r.assemble(grid, p.level().registryAccess());
-        bag.merge(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(out.getItem()).toString(), out.getCount(), Integer::sum);
-        return out;
+        var hits = srv().getRecipeManager().getRecipesFor(net.minecraft.world.item.crafting.RecipeType.CRAFTING, grid, p.level());
+        if (hits.size() != 1) k.bad.add(id + " 跟別的配方撞到：" + hits.stream().map(h -> h.getId().toString()).toList());
+        for (int n = 0; n < 9; n++) menu.getSlot(n + 1).set(grid.getItem(n).copy());
+        var want = r.getResultItem(p.level().registryAccess());
+        menu.clicked(0, 0, net.minecraft.world.inventory.ClickType.PICKUP, p);
+        var got = menu.getCarried().copy(); menu.setCarried(net.minecraft.world.item.ItemStack.EMPTY);
+        if (!itemId(got).equals("yoyo-moto:" + id) || got.getCount() != want.getCount()) k.bad.add(id + " 工作台拿到 " + got);
+        int buckets = 0, other = 0;
+        for (int n = 1; n <= 9; n++) { var st = menu.getSlot(n).getItem(); if (st.is(net.minecraft.world.item.Items.BUCKET)) buckets++; else if (!st.isEmpty()) other++; }
+        if (buckets != (water ? 1 : 0) || other != 0) k.bad.add(id + " 合成後剩下 桶 " + buckets + " 其他 " + other);
+        k.bag.merge("yoyo-moto:" + id, got.getCount(), Integer::sum); k.done.add(id); k.crafts++;
     }
 
-    static List<String> buildAll() throws Exception {
-        return server(p -> {
-            List<String> bad = new ArrayList<>(); Map<String, Integer> bag = new HashMap<>();
-            for (int i = 0; i < 4; i++) { craft(p, "engine_piston", bag, bad); craft(p, "cylinder", bag, bad); }
-            for (String s : "crankshaft gearbox ignition engine frame exhaust wheel wheel front_fork fuel_tank fairing seat moto moto_key fuel_can_empty fuel_can_full sea_core lava_core".split(" ")) craft(p, s, bag, bad);
-            if (bag.getOrDefault("yoyo-moto:moto", 0) != 1) bad.add("沒有做出機車");
-            bag.remove("yoyo-moto:moto"); bag.values().removeIf(v -> v == 0);
-            for (String k : List.of("moto_key", "fuel_can_full", "sea_core", "lava_core")) bag.remove("yoyo-moto:" + k);
-            if (!bag.isEmpty()) bad.add("多出零件 " + bag);
-            return bad;
+    static final String AFTER = "moto moto_key fuel_can_empty fuel_can_full sea_core lava_core";
+
+    static Book buildAll() throws Exception {
+        Book k = new Book();
+        boolean big = server(p -> find("engine") instanceof net.minecraft.world.item.crafting.ShapedRecipe r && r.getWidth() > 3);
+        if (big) bigEngine(k);
+        server(p -> { make(p, "moto", k); return null; });
+        if (k.bag.getOrDefault("yoyo-moto:moto", 0) != 1) k.bad.add("沒有做出機車");
+        info(RecipeMode.current() + " 整台車合成 " + k.crafts + " 次，原料 " + k.raw + "，剩下 " + k.bag.entrySet().stream().filter(e -> e.getValue() > 0).toList());
+        server(p -> { for (String s : AFTER.split(" ")) if (!s.equals("moto")) make(p, s, k); return null; });
+        Set<String> all = server(p -> { Set<String> l = new TreeSet<>(); srv().getRecipeManager().getRecipes().forEach(r -> { if (r.getId().getNamespace().equals("yoyo-moto")) l.add(r.getId().getPath().replaceAll(".*/", "")); }); return l; });
+        all.removeAll(k.done); if (!all.isEmpty()) k.bad.add("這些沒合到 " + all);
+        return k;
+    }
+
+    /** 擺 5x5 真的動力合成器，接創造馬達，右鍵把材料一格一格放進去，紅石啟動，等引擎掉出來。 */
+    static void bigEngine(Book k) throws Exception {
+        List<net.minecraft.world.item.ItemStack> in = server(p -> {
+            var r = find("engine"); List<net.minecraft.world.item.ItemStack> l = new ArrayList<>();
+            for (var ing : r.getIngredients()) {
+                if (ing.isEmpty()) { l.add(net.minecraft.world.item.ItemStack.EMPTY); continue; }
+                var st = ing.getItems()[0].copy(); st.setCount(1); String id = itemId(st); l.add(st);
+                if (!id.startsWith("yoyo-moto:")) { k.raw.merge(id, 1, Integer::sum); continue; }
+                if (k.bag.getOrDefault(id, 0) < 1) make(p, id.substring(10), k);
+                k.bag.merge(id, -1, Integer::sum);
+            }
+            return l;
         });
+        if (in.size() != 25) { k.bad.add("引擎配方不是 5x5：" + in.size()); return; }
+        fill(-6, G, -6, 10, G + 12, 12, Blocks.AIR); tp(2.5, G, 7.5, 180);
+        for (int y = 0; y < 5; y++) for (int x = 0; x < 5; x++)
+            cmd("setblock " + x + " " + (G + 6 - y) + " 0 create:mechanical_crafter[facing=south,pointing=" + (x < 4 ? "right" : "down") + "]");
+        cmd("setblock -1 " + (G + 4) + " 0 create:cogwheel[axis=z]");
+        cmd("setblock -1 " + (G + 4) + " -1 create:creative_motor[facing=south]"); ticks(30);
+        String miss = server(p -> {
+            List<String> m = new ArrayList<>();
+            for (int i = 0; i < 25; i++) {
+                var pos = new BlockPos(i % 5, G + 6 - i / 5, 0); var st = p.level().getBlockState(pos);
+                if (in.get(i).isEmpty()) continue;
+                p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, in.get(i).copy());
+                st.use(p.level(), p, net.minecraft.world.InteractionHand.MAIN_HAND, new net.minecraft.world.phys.BlockHitResult(Vec3.atCenterOf(pos), net.minecraft.core.Direction.SOUTH, pos, false));
+                if (!p.getMainHandItem().isEmpty()) m.add(i + ":" + itemId(in.get(i)));
+            }
+            p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, net.minecraft.world.item.ItemStack.EMPTY);
+            return m.toString();
+        });
+        ticks(10); shot("crafter-filled");
+        cmd("setblock 0 " + (G + 7) + " 0 minecraft:redstone_block");
+        String out = "";
+        for (int t = 0; t < 120 && out.isEmpty(); t++) {
+            ticks(20);
+            out = server(p -> { StringBuilder b = new StringBuilder(); for (var e : p.level().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(-6, G - 2, -6, 11, G + 12, 12))) b.append(itemId(e.getItem())).append('x').append(e.getItem().getCount()).append(' '); return b.toString().trim(); });
+            if (t == 6) shot("crafter-running");
+        }
+        boolean ok = out.equals("yoyo-moto:enginex1") && miss.equals("[]");
+        check("5x5 動力合成器真的合出一顆引擎", ok, "掉出 " + out + " 放不進去 " + miss);
+        shot("crafter-done");
+        if (ok) { k.bag.merge("yoyo-moto:engine", 1, Integer::sum); k.done.add("engine"); k.crafts++; } else k.bad.add("引擎沒合成");
+        cmd("kill @e[type=item]"); fill(-6, G, -6, 10, G + 12, 12, Blocks.AIR); cmd("kill @e[type=item]"); ticks(5);
     }
 
     static void setConfig(String key, String value) throws Exception {
@@ -346,8 +408,11 @@ class Scenarios {
         info("有沒有裝 Create：" + create);
         for (String mode : List.of("自動", "Create", "原版")) {
             setConfig("配方模式", "\"" + mode + "\""); cmd("reload"); Thread.sleep(3000); ticks(20);
-            List<String> bad = buildAll();
-            check("配方模式「" + mode + "」從零件做到整台車，沒有撞配方", bad.isEmpty(), RecipeMode.current() + " " + bad);
+            Book k = buildAll();
+            check("配方模式「" + mode + "」每個配方都用工作台合過，做到整台車，沒有撞配方", k.bad.isEmpty(), RecipeMode.current() + " " + k.done.size() + " 種 " + k.bad);
+            String other = RecipeMode.current().equals("create") ? "vanilla/" : "create/";
+            List<String> ids = server(p -> srv().getRecipeManager().getRecipes().stream().map(r -> r.getId()).filter(r -> r.getNamespace().equals("yoyo-moto")).map(r -> r.getPath()).toList());
+            check("配方模式「" + mode + "」只有這個模式的配方", ids.stream().noneMatch(x -> x.startsWith(other)) && ids.size() == (RecipeMode.current().equals("create") ? 32 : 33), ids.size() + " 個");
         }
         setConfig("配方模式", "\"自動\""); cmd("reload"); Thread.sleep(2000); ticks(20);
         // 沒有車時用鑰匙
@@ -416,6 +481,25 @@ class Scenarios {
     }
 
     /** 先把舊版跑出來的 ZZ_moto_test_nitro 存檔複製到 saves，再跑這個。 */
+    /** 用 v0.8 做出來的存檔：車、鑰匙、箱子裡的舊零件都要在。 */
+    static void old08Test() throws Exception {
+        if (!java.nio.file.Files.exists(java.nio.file.Path.of("saves/ZZ_moto_test_old08/data/yoyo_moto.dat"))) { check("有 v0.8 的存檔可以測", false, "先複製存檔"); return; }
+        openWorld("ZZ_moto_test_old08");
+        MotoState.Data d = server(p -> MotoState.get(srv()).peek(p.getUUID()));
+        check("v0.8 存檔的機車還在，油量、顏色、渡海升級都一樣", d != null && Math.abs(d.fuel - 0.5) < 1e-6 && d.color == 11 && d.sea, d == null ? "沒有資料" : d.fuel + " " + d.color + " " + d.sea);
+        String have = server(p -> { StringBuilder b = new StringBuilder(); var c = (net.minecraft.world.Container) p.level().getBlockEntity(new BlockPos(3, G, 3)); for (int i = 0; i < c.getContainerSize(); i++) if (!c.getItem(i).isEmpty()) b.append(itemId(c.getItem(i)).substring(10)).append('x').append(c.getItem(i).getCount()).append(' '); return b.toString().trim(); });
+        check("v0.8 箱子裡的舊零件一個都沒少", have.equals("moto_keyx1 fuel_can_emptyx3 fuel_can_fullx3 sea_corex1 lava_corex1 engine_pistonx3 cylinderx3 crankshaftx3 gearboxx3 ignitionx3 enginex3 framex3 exhaustx3 wheelx3 front_forkx3 fuel_tankx3 fairingx3 seatx3"), have);
+        check("v0.8 背包裡的鑰匙還在", server(p -> p.getInventory().countItem(ModItems.KEY)) == 1, "");
+        server(p -> { int n = p.getInventory().findSlotMatchingItem(new net.minecraft.world.item.ItemStack(ModItems.KEY)); var st = p.getInventory().getItem(n); p.getInventory().setItem(n, net.minecraft.world.item.ItemStack.EMPTY); p.getInventory().setItem(0, st); return null; });
+        clientDo(() -> mc.player.getInventory().selected = 0); tp(0.5, G, 0.5, 0); ticks(5);
+        if (bikes().isEmpty()) { clientDo(() -> mc.gameMode.useItem(mc.player, net.minecraft.world.InteractionHand.MAIN_HAND)); ticks(15); }
+        check("用舊鑰匙叫得出同一台車", bikes().size() == 1, bikes().size()); shot("old08");
+        // 舊零件拿來組新車
+        Book k = new Book();
+        server(p -> { for (String x : "fairing fuel_tank seat front_fork engine exhaust frame".split(" ")) k.bag.put("yoyo-moto:" + x, 1); k.bag.put("yoyo-moto:wheel", 2); make(p, "moto", k); return null; });
+        check("舊零件照樣組得出機車", k.bad.isEmpty() && k.crafts == 1, k.bad);
+    }
+
     static void oldsaveTest() throws Exception {
         if (!java.nio.file.Files.exists(java.nio.file.Path.of("saves/ZZ_moto_test_nitro/data/yoyo_moto.dat"))) { check("有舊存檔可以測", false, "先複製存檔"); return; }
         openWorld("ZZ_moto_test_nitro");
@@ -750,6 +834,29 @@ class Scenarios {
     }
 
     /** 拿在手上的近照，後面放亮綠色，有縫的話會透出來。 */
+    /** v0.9 的 14 種新物品：圖示、中英文名稱和說明、拿手上、丟地上。 */
+    static final String[] NEW = "metal_sheet steel_tube painted_panel black_leather spring gear spark_plug radiator crankcase shock_absorber brake_disc handlebar headlight muffler".split(" ");
+    static net.minecraft.world.item.ItemStack stack(String id) { return new net.minecraft.world.item.ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.get(new net.minecraft.resources.ResourceLocation("yoyo-moto", id))); }
+    static void newItems() throws Exception {
+        fill(-8, G, -4, 8, G + 10, 10, Blocks.AIR); cmd("time set noon"); cmd("weather clear");
+        List<String> bad = client(() -> { List<String> l = new ArrayList<>(); var sh = mc.getItemRenderer().getItemModelShaper(); var gone = mc.getModelManager().getMissingModel();
+            var lang = net.minecraft.locale.Language.getInstance();
+            for (String n : NEW) { var st = stack(n); if (st.isEmpty() || st.getMaxStackSize() != 64) l.add(n + " 物品"); if (sh.getItemModel(st) == gone) l.add(n + " 模型");
+                if (!lang.has("item.yoyo-moto." + n) || !lang.has("tip.yoyo-moto." + n) || st.getHoverName().getString().charAt(0) < 0x2E80) l.add(n + " 中文"); } return l; });
+        for (String lg : List.of("zh_tw", "en_us")) { String t = new String(MotoTest.class.getResourceAsStream("/assets/yoyo-moto/lang/" + lg + ".json").readAllBytes(), "UTF-8"); for (String n : NEW) if (!t.contains("\"item.yoyo-moto." + n + "\"") || !t.contains("\"tip.yoyo-moto." + n + "\"")) bad.add(n + " " + lg); }
+        check("14 種新物品都有圖示、中英文名稱和說明，一疊 64 個", bad.isEmpty(), bad);
+        tp(0.5, G, 2.5, 0); clientDo(() -> mc.player.getInventory().selected = 0);
+        for (String n : NEW) { server(p -> { p.getInventory().clearContent(); p.getInventory().setItem(0, stack(n)); return null; }); ticks(14); shot("new-" + n); }
+        clientDo(() -> mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_FRONT));
+        for (String n : List.of("steel_tube", "radiator")) { server(p -> { p.getInventory().setItem(0, stack(n)); return null; }); ticks(10); shot("new3-" + n); }
+        clientDo(() -> mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON));
+        // 真的從手上丟出去
+        for (int i = 0; i < NEW.length; i++) { String n = NEW[i]; server(p -> { p.getInventory().clearContent(); p.getInventory().setItem(0, stack(n)); return null; }); ticks(2); clientDo(() -> mc.player.drop(true)); ticks(2);
+            int at = i; server(p -> { for (var e : p.level().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, p.getBoundingBox().inflate(12))) if (itemId(e.getItem()).equals("yoyo-moto:" + n)) { e.setNeverPickUp(); e.setDeltaMovement(0, 0, 0); e.teleportTo(-2.5 + at % 7, G, 5.5 + at / 7 * 1.5); } return null; }); }
+        ticks(20); int down = server(p -> p.level().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(-8, G - 1, 0, 8, G + 3, 12)).size());
+        check("14 種新物品都丟得到地上", down == 14, down); tp(0.5, G, 2.5, 0); cmd("tp @p 0.5 " + G + " 2.5 0 22"); ticks(5); shot("ground");
+    }
+
     static void heldShots() throws Exception {
         fill(-8, G, 6, 8, G + 10, 6, Blocks.LIME_CONCRETE); fill(-8, G, -4, 8, G + 8, 5, Blocks.AIR);
         cmd("tp @p 0.5 " + G + " 3.5 0 0");
@@ -882,20 +989,20 @@ class Scenarios {
     /** 新手會看到的東西：合成表、配方書、物品說明、第一次拿到車的教學、沒油的提示。 */
     static void guideTest() throws Exception {
         clientDo(() -> { mc.options.guiScale().set(2); mc.resizeDisplay(); });
-        List<List<String>> pages = List.of(List.of("vanilla/engine_piston", "vanilla/cylinder", "vanilla/crankshaft", "vanilla/gearbox", "vanilla/ignition", "vanilla/engine", "vanilla/frame", "vanilla/exhaust", "vanilla/wheel"),
-            List.of("vanilla/front_fork", "vanilla/fuel_tank", "vanilla/fairing", "seat", "moto", "moto_key", "vanilla/fuel_can_empty", "fuel_can_full", "vanilla/sea_core"));
-        for (int i = 0; i < 2; i++) { int n = i; clientDo(() -> mc.setScreen(new RecipeSheet(pages.get(n)))); ticks(4); shot("recipes-" + i); }
-        clientDo(() -> mc.setScreen(new RecipeSheet(List.of("lava_core")))); ticks(4); shot("recipes-2");
+        boolean cr = RecipeMode.current().equals("create"); String m = cr ? "create/" : "vanilla/";
+        List<String> order = new ArrayList<>();
+        for (String x : ((cr ? "" : "*metal_sheet ") + "*steel_tube *painted_panel black_leather spring shock_absorber *gear spark_plug radiator engine_piston *cylinder *crankshaft *gearbox *ignition *crankcase *engine *muffler exhaust wheel frame *brake_disc *handlebar *front_fork *fuel_tank *headlight fairing *seat moto moto_key *fuel_can_empty fuel_can_full *sea_core lava_core").split(" ")) order.add(x.replace("*", m));
+        for (int i = 0; i * 9 < order.size(); i++) { int n = i; clientDo(() -> mc.setScreen(new RecipeSheet(order.subList(n * 9, Math.min(order.size(), n * 9 + 9))))); ticks(4); shot("recipes-" + (cr ? "create-" : "") + i); }
         clientDo(() -> mc.setScreen(null));
         int all = server(p -> (int) srv().getRecipeManager().getRecipes().stream().filter(r -> r.getId().getNamespace().equals("yoyo-moto")).count());
         int known = client(() -> (int) mc.level.getRecipeManager().getRecipes().stream().filter(r -> r.getId().getNamespace().equals("yoyo-moto") && mc.player.getRecipeBook().contains(r)).count());
-        check("機車的配方一開始就在配方書裡", known == all && all >= 18, known + "/" + all);
+        check("機車的配方一開始就在配方書裡", known == all && all == (cr ? 32 : 33), known + "/" + all);
         // 每個物品都有說明，不會太寬
         List<String> bad = client(() -> { List<String> l = new ArrayList<>(); for (var it : net.minecraft.core.registries.BuiltInRegistries.ITEM) { var id = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(it);
             if (!id.getNamespace().equals("yoyo-moto") || it instanceof net.minecraft.world.item.BlockItem) continue;
             var t = new net.minecraft.world.item.ItemStack(it).getTooltipLines(mc.player, net.minecraft.world.item.TooltipFlag.NORMAL);
             if (t.size() < 2 || t.stream().anyMatch(x -> mc.font.width(x) > 200)) l.add(id.getPath()); } return l; });
-        check("19 種物品都有說明", bad.isEmpty(), bad);
+        check("33 種物品都有說明", bad.isEmpty(), bad);
         // 第一次拿到車
         clientDo(() -> { mc.gui.getChat().clearMessages(false); mc.player.getInventory().selected = 0; });
         server(p -> { p.getInventory().clearContent(); p.getInventory().setItem(0, new net.minecraft.world.item.ItemStack(ModItems.MOTO)); p.getInventory().setItem(4, new net.minecraft.world.item.ItemStack(ModItems.SEA_CORE)); return null; }); ticks(5);

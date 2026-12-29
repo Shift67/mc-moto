@@ -8,18 +8,25 @@
   "type": "minecraft:crafting_shaped",
   "category": "misc",
   "pattern": [
-    "S",
-    "I"
+    "LLL",
+    "WWW",
+    "PPE"
   ],
   "key": {
-    "S": {
+    "L": {
+      "item": "yoyo-moto:black_leather"
+    },
+    "W": {
+      "item": "minecraft:white_wool"
+    },
+    "P": {
       "item": "create:iron_sheet"
     },
-    "I": {
-      "item": "minecraft:iron_ingot"
+    "E": {
+      "item": "minecraft:redstone_torch"
     }
   },
   "result": {
-    "item": "yoyo-moto:engine_piston"
+    "item": "yoyo-moto:seat"
   }
 }

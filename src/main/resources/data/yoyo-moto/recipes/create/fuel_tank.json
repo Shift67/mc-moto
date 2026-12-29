@@ -8,17 +8,18 @@
   "type": "minecraft:crafting_shaped",
   "category": "misc",
   "pattern": [
-    "UPU",
-    "UTU"
+    "RVR",
+    "RBR",
+    " R "
   ],
   "key": {
-    "U": {
-      "item": "create:copper_sheet"
+    "R": {
+      "item": "yoyo-moto:painted_panel"
     },
-    "P": {
-      "item": "create:fluid_pipe"
+    "V": {
+      "item": "create:fluid_valve"
     },
-    "T": {
+    "B": {
       "item": "create:fluid_tank"
     }
   },

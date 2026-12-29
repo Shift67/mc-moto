@@ -92,6 +92,30 @@ for n, shell, orb in (('sea_core', 'gold', 'glass'), ('lava_core', 'obsidian', '
     i = new(n); i.poly(shell, (8, 0), (11, 2), (14, 2), (14, 5), (16, 8), (14, 11), (14, 14), (11, 14), (8, 16), (5, 14), (2, 14), (2, 11), (0, 8), (2, 5), (2, 2), (5, 2)); i.disc(orb, 8, 8, 4.8)
     i.dot(1, (9, 10), (10, 9), (10, 10), (8, 11), (11, 8)).dot(4, (5, 6), (6, 5), (6, 6), (5, 7))
 
+i = new('metal_sheet'); i.poly('iron', (0, 8), (9, 2), (16, 8), (7, 14)); i.dot(4, (5, 6), (6, 5), (7, 5), (8, 4)).dot(1, (8, 11), (9, 10), (10, 10), (11, 9))
+i = new('steel_tube'); i.diag('iron', -9, -2.4, 7, 2.4); i.disc('steel', 12.6, 3.4, 2.7); i.disc('black', 12.8, 3.2, 1.5)
+i = new('painted_panel'); i.poly('red', (0, 8), (9, 2), (16, 8), (7, 14)); i.dot(4, (5, 6), (6, 5), (7, 5), (8, 4)).dot(1, (8, 11), (9, 10), (10, 10), (11, 9))
+i = new('black_leather'); i.poly('black', (1, 2), (5, 3), (11, 3), (15, 2), (14, 6), (13, 8), (15, 13), (11, 13), (8, 15), (5, 13), (1, 13), (3, 8), (2, 6)); i.dot(4, (5, 5), (6, 5), (5, 6)).dot(1, (10, 10), (9, 11), (10, 11))
+i = new('spring')
+for y in (0, 4, 8): i.poly('steel', (11, y + 2), (14, y + 2), (5, y + 7), (2, y + 7))
+for y in (0, 4, 8, 12): i.poly('iron', (2, y + 1.6), (13, y), (14, y + 2.4), (3, y + 4))
+i = new('gear'); gear(i, 'iron', 8, 8, 5.9, 8); i.disc('steel', 8, 8, 3.2); i.disc('black', 8, 8, 1.5)
+i = new('spark_plug'); i.diag('steel', -9, -1, -5.4, 1); i.diag('gold', -5.6, -1.8, -2.6, 1.8); i.diag('steel', -3, -3.4, 0, 3.4); i.diag('iron', 0, -2.2, 5.6, 2.2); i.diag('steel', 5.4, -1.2, 9, 1.2)
+i.dot(1, (9, 5), (10, 6), (11, 3), (12, 4))
+i = new('radiator'); i.rect('steel', 1, 2, 15, 14); i.rect('black', 3, 4, 13, 12)
+for x in (3, 5, 7, 9, 11): i.rect('iron', x + .4, 4, x + 1.4, 12)
+i.rect('red', 9, 0, 13, 2); i.rect('black', 2, 14, 5, 16)
+i = new('crankcase'); i.poly('steel', (2, 3), (14, 3), (16, 7), (15, 14), (1, 14), (0, 7)); i.disc('iron', 5.5, 9, 3.4); i.disc('black', 5.5, 9, 1.4); i.disc('iron', 12, 9.5, 2); i.rect('iron', 3, 2, 13, 4)
+i = new('shock_absorber'); i.diag('steel', -9, -1.2, 9, 1.2)
+for u in (-5, -2.6, -.2, 2.2, 4.6): i.diag('red', u - .8, -3.2, u + .8, 3.2)
+i.disc('iron', 2.4, 13.6, 2.2, .9); i.disc('iron', 13.6, 2.4, 2.2, .9)
+i = new('brake_disc'); i.disc('iron', 8, 8, 7.5, 3.6); i.disc('gold', 8, 8, 3.7, 1.7)
+i.px('black', (7, 2), (11, 3), (13, 7), (12, 11), (8, 13), (4, 12), (2, 8), (3, 4))
+i = new('handlebar'); i.poly('iron', (2, 7), (6, 9), (10, 9), (14, 7), (14, 10), (10, 11.6), (6, 11.6), (2, 10)); i.rect('black', 0, 6, 4, 10); i.rect('black', 12, 6, 16, 10); i.disc('steel', 8, 6, 3.8); i.disc('iron', 8, 6, 2.4)
+i.px('red', (8, 5), (9, 4)); i.rect('steel', 7, 11, 9, 15)
+i = new('headlight'); i.poly('steel', (6, 2), (12, 1), (15, 5), (15, 11), (12, 15), (6, 14)); i.disc('iron', 6.5, 8, 6.4); i.disc('spark', 6.5, 8, 4.8); i.dot(4, (4, 5), (5, 5), (4, 6), (3, 7)).dot(1, (8, 11), (9, 10), (10, 9))
+i = new('muffler'); i.diag('steel', -7, -4, 7, 4); i.diag('iron', -5.4, -4, 5.4, 4); i.diag('black', -9.4, -1.8, -7, 1.8); i.disc('black', 13, 3, 1.7); i.diag('red', -1, -4, .4, 4)
+
 # 原版 item/generated 的擺法，照抄
 SHOW = {'ground': ([0, 0, 0], [0, 2, 0], .5), 'head': ([0, 180, 0], [0, 13, 7], 1), 'thirdperson_righthand': ([0, 0, 0], [0, 3, 1], .55),
         'firstperson_righthand': ([0, -90, 25], [1.13, 3.2, 1.13], .68), 'fixed': ([0, 180, 0], [0, 0, 0], 1)}

@@ -8,16 +8,16 @@
   "type": "minecraft:crafting_shaped",
   "category": "misc",
   "pattern": [
-    "SAS",
-    " A ",
-    " S "
+    "TI ",
+    " T ",
+    " IT"
   ],
   "key": {
-    "S": {
-      "item": "minecraft:iron_ingot"
+    "T": {
+      "item": "yoyo-moto:steel_tube"
     },
-    "A": {
-      "item": "minecraft:iron_block"
+    "I": {
+      "item": "minecraft:iron_ingot"
     }
   },
   "result": {

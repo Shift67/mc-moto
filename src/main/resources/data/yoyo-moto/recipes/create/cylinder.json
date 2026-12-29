@@ -8,19 +8,16 @@
   "type": "minecraft:crafting_shaped",
   "category": "misc",
   "pattern": [
-    " S ",
-    "SPS",
-    " U "
+    "P P",
+    "PKP",
+    "P P"
   ],
   "key": {
-    "S": {
+    "P": {
       "item": "create:iron_sheet"
     },
-    "P": {
+    "K": {
       "item": "yoyo-moto:engine_piston"
-    },
-    "U": {
-      "item": "create:copper_sheet"
     }
   },
   "result": {

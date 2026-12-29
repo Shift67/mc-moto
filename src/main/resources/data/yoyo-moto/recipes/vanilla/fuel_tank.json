@@ -8,19 +8,19 @@
   "type": "minecraft:crafting_shaped",
   "category": "misc",
   "pattern": [
-    "UBU",
-    "UTU",
-    "UUU"
+    "RVR",
+    "RBR",
+    " R "
   ],
   "key": {
-    "U": {
-      "item": "minecraft:copper_ingot"
+    "R": {
+      "item": "yoyo-moto:painted_panel"
+    },
+    "V": {
+      "item": "minecraft:iron_trapdoor"
     },
     "B": {
-      "item": "minecraft:copper_block"
-    },
-    "T": {
-      "item": "minecraft:cauldron"
+      "item": "minecraft:bucket"
     }
   },
   "result": {

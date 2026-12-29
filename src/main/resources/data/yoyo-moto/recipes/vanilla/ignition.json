@@ -8,22 +8,22 @@
   "type": "minecraft:crafting_shaped",
   "category": "misc",
   "pattern": [
-    " Q ",
-    "BUB",
-    "RRR"
+    "SWS",
+    "UEU",
+    "SWS"
   ],
   "key": {
-    "Q": {
-      "item": "minecraft:lightning_rod"
+    "S": {
+      "item": "yoyo-moto:spark_plug"
     },
-    "B": {
-      "item": "minecraft:blaze_powder"
+    "W": {
+      "item": "minecraft:redstone"
     },
     "U": {
-      "item": "minecraft:gold_block"
+      "item": "minecraft:copper_ingot"
     },
-    "R": {
-      "item": "minecraft:redstone"
+    "E": {
+      "item": "minecraft:comparator"
     }
   },
   "result": {

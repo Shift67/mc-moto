@@ -26,17 +26,18 @@ class RecipeSheet extends Screen {
             g.drawString(font, out.getHoverName(), x, y, 0xFF141414, false);
             int w = r instanceof ShapedRecipe s ? s.getWidth() : 3;
             Map<String, Integer> need = new LinkedHashMap<>();
-            for (int k = 0; k < 9; k++) slot(g, x + k % 3 * 18, y + 12 + k / 3 * 18);
+            int n = Math.max(3, w), sh = (n - 3) * 18;
+            for (int k = 0; k < n * n; k++) slot(g, x + k % n * 18, y + 12 + k / n * 18);
             for (int k = 0; k < r.getIngredients().size(); k++) {
                 ItemStack[] opts = r.getIngredients().get(k).getItems();
                 if (opts.length == 0) continue;
                 g.renderItem(opts[opts.length - 1], x + k % w * 18 + 1, y + 13 + k / w * 18);
                 need.merge(opts[opts.length - 1].getHoverName().getString(), 1, Integer::sum);
             }
-            g.drawString(font, "→", x + 58, y + 35, 0xFF141414, false);
-            slot(g, x + 72, y + 30); g.renderItem(out, x + 73, y + 31);
+            g.drawString(font, "→", x + 58 + sh, y + 35 + sh / 2, 0xFF141414, false);
+            slot(g, x + 72 + sh, y + 30 + sh / 2); g.renderItem(out, x + 73 + sh, y + 31 + sh / 2); g.renderItemDecorations(font, out, x + 73 + sh, y + 31 + sh / 2);
             int ty = y + 12;
-            for (var e : need.entrySet()) { g.drawString(font, e.getKey() + " ×" + e.getValue(), x + 96, ty, 0xFF3A3A3A, false); ty += 11; }
+            for (var e : need.entrySet()) { g.drawString(font, e.getKey() + " ×" + e.getValue(), x + 96 + sh, ty, 0xFF3A3A3A, false); ty += 11; }
         }
     }
     private static void slot(GuiGraphics g, int x, int y) { g.fill(x, y, x + 18, y + 18, 0xFF6E6E6E); g.fill(x + 1, y + 1, x + 18, y + 18, 0xFFFFFFFF); g.fill(x + 1, y + 1, x + 17, y + 17, 0xFF8B8B8B); }

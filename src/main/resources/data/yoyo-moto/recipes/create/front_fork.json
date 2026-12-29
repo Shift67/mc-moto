@@ -8,15 +8,25 @@
   "type": "minecraft:crafting_shaped",
   "category": "misc",
   "pattern": [
-    "I I",
-    "G G"
+    "GHG",
+    "S S",
+    "TDT"
   ],
   "key": {
-    "I": {
-      "item": "minecraft:iron_ingot"
-    },
     "G": {
       "item": "create:golden_sheet"
+    },
+    "H": {
+      "item": "yoyo-moto:handlebar"
+    },
+    "S": {
+      "item": "yoyo-moto:shock_absorber"
+    },
+    "T": {
+      "item": "yoyo-moto:steel_tube"
+    },
+    "D": {
+      "item": "yoyo-moto:brake_disc"
     }
   },
   "result": {

@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "RGR",
+    "RHR",
+    "R R"
+  ],
+  "key": {
+    "R": {
+      "item": "yoyo-moto:painted_panel"
+    },
+    "G": {
+      "item": "minecraft:black_stained_glass_pane"
+    },
+    "H": {
+      "item": "yoyo-moto:headlight"
+    }
+  },
+  "result": {
+    "item": "yoyo-moto:fairing"
+  }
+}

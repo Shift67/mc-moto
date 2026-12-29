@@ -2,24 +2,23 @@
   "fabric:load_conditions": [
     {
       "condition": "yoyo-moto:recipe_mode",
-      "mode": "create"
+      "mode": "vanilla"
     }
   ],
   "type": "minecraft:crafting_shaped",
   "category": "misc",
   "pattern": [
-    "SSS",
-    "PSS"
+    "P",
+    "P",
+    "P"
   ],
   "key": {
-    "S": {
-      "item": "create:iron_sheet"
-    },
     "P": {
-      "item": "create:fluid_pipe"
+      "item": "yoyo-moto:metal_sheet"
     }
   },
   "result": {
-    "item": "yoyo-moto:exhaust"
+    "item": "yoyo-moto:steel_tube",
+    "count": 3
   }
 }

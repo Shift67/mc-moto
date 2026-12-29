@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "BTT",
+    "TST",
+    " TT"
+  ],
+  "key": {
+    "B": {
+      "item": "minecraft:iron_block"
+    },
+    "T": {
+      "item": "yoyo-moto:steel_tube"
+    },
+    "S": {
+      "item": "yoyo-moto:shock_absorber"
+    }
+  },
+  "result": {
+    "item": "yoyo-moto:frame"
+  }
+}

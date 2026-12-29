@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "S",
+    "T",
+    "S"
+  ],
+  "key": {
+    "S": {
+      "item": "yoyo-moto:spring"
+    },
+    "T": {
+      "item": "yoyo-moto:steel_tube"
+    }
+  },
+  "result": {
+    "item": "yoyo-moto:shock_absorber"
+  }
+}

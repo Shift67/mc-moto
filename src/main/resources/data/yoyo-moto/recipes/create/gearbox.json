@@ -8,18 +8,22 @@
   "type": "minecraft:crafting_shaped",
   "category": "misc",
   "pattern": [
-    "GLG",
-    " K "
+    "PGP",
+    "GAG",
+    "PCP"
   ],
   "key": {
+    "P": {
+      "item": "create:iron_sheet"
+    },
     "G": {
-      "item": "create:cogwheel"
+      "item": "yoyo-moto:gear"
     },
-    "L": {
-      "item": "create:large_cogwheel"
+    "A": {
+      "item": "create:shaft"
     },
-    "K": {
-      "item": "create:andesite_casing"
+    "C": {
+      "item": "minecraft:chain"
     }
   },
   "result": {

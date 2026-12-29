@@ -8,22 +8,22 @@
   "type": "minecraft:crafting_shaped",
   "category": "misc",
   "pattern": [
-    "GLG",
-    "DKD",
-    "GLG"
+    "PGP",
+    "GAG",
+    "PCP"
   ],
   "key": {
+    "P": {
+      "item": "yoyo-moto:metal_sheet"
+    },
     "G": {
-      "item": "minecraft:repeater"
+      "item": "yoyo-moto:gear"
     },
-    "L": {
-      "item": "minecraft:piston"
+    "A": {
+      "item": "yoyo-moto:steel_tube"
     },
-    "D": {
-      "item": "minecraft:diamond"
-    },
-    "K": {
-      "item": "minecraft:iron_block"
+    "C": {
+      "item": "minecraft:chain"
     }
   },
   "result": {

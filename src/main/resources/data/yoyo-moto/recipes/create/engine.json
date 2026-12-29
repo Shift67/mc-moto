@@ -8,14 +8,14 @@
   "type": "create:mechanical_crafting",
   "acceptMirrored": false,
   "pattern": [
-    " SIS ",
-    "CCBCC",
-    "STKMS",
-    " SPS ",
+    " PIP ",
+    "CCECC",
+    "PRKGP",
+    " PMP ",
     " OOO "
   ],
   "key": {
-    "S": {
+    "P": {
       "item": "create:iron_sheet"
     },
     "I": {
@@ -24,20 +24,20 @@
     "C": {
       "item": "yoyo-moto:cylinder"
     },
-    "B": {
-      "item": "create:brass_casing"
+    "E": {
+      "item": "yoyo-moto:crankcase"
     },
-    "T": {
-      "item": "yoyo-moto:gearbox"
+    "R": {
+      "item": "yoyo-moto:radiator"
     },
     "K": {
       "item": "yoyo-moto:crankshaft"
     },
+    "G": {
+      "item": "yoyo-moto:gearbox"
+    },
     "M": {
       "item": "create:precision_mechanism"
-    },
-    "P": {
-      "item": "create:fluid_pipe"
     },
     "O": {
       "item": "create:copper_sheet"

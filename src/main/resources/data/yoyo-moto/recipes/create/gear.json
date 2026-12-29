@@ -2,27 +2,25 @@
   "fabric:load_conditions": [
     {
       "condition": "yoyo-moto:recipe_mode",
-      "mode": "vanilla"
+      "mode": "create"
     }
   ],
   "type": "minecraft:crafting_shaped",
   "category": "misc",
   "pattern": [
-    "III",
-    "UHI"
+    " I ",
+    "INI",
+    " I "
   ],
   "key": {
     "I": {
       "item": "minecraft:iron_ingot"
     },
-    "U": {
-      "item": "minecraft:copper_block"
-    },
-    "H": {
-      "item": "minecraft:hopper"
+    "N": {
+      "item": "create:shaft"
     }
   },
   "result": {
-    "item": "yoyo-moto:exhaust"
+    "item": "yoyo-moto:gear"
   }
 }

@@ -2,18 +2,20 @@
   "type": "minecraft:crafting_shaped",
   "category": "misc",
   "pattern": [
-    "LLL",
-    "WWW"
+    "LL",
+    "LL",
+    "D "
   ],
   "key": {
     "L": {
       "item": "minecraft:leather"
     },
-    "W": {
-      "item": "minecraft:black_wool"
+    "D": {
+      "item": "minecraft:black_dye"
     }
   },
   "result": {
-    "item": "yoyo-moto:seat"
+    "item": "yoyo-moto:black_leather",
+    "count": 4
   }
 }

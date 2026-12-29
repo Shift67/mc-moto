@@ -8,16 +8,16 @@
   "type": "minecraft:crafting_shaped",
   "category": "misc",
   "pattern": [
-    "SAS",
-    " A ",
-    " S "
+    "TI ",
+    " T ",
+    " IT"
   ],
   "key": {
-    "S": {
+    "T": {
       "item": "create:shaft"
     },
-    "A": {
-      "item": "create:andesite_alloy"
+    "I": {
+      "item": "minecraft:iron_ingot"
     }
   },
   "result": {

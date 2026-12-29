@@ -8,19 +8,22 @@
   "type": "minecraft:crafting_shaped",
   "category": "misc",
   "pattern": [
-    "T",
-    "U",
-    "R"
+    "SWS",
+    "UEU",
+    "SWS"
   ],
   "key": {
-    "T": {
-      "item": "create:electron_tube"
+    "S": {
+      "item": "yoyo-moto:spark_plug"
+    },
+    "W": {
+      "item": "minecraft:redstone"
     },
     "U": {
       "item": "create:copper_sheet"
     },
-    "R": {
-      "item": "minecraft:redstone"
+    "E": {
+      "item": "create:electron_tube"
     }
   },
   "result": {

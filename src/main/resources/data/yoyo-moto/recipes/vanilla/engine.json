@@ -9,8 +9,8 @@
   "category": "misc",
   "pattern": [
     "CIC",
-    "TBK",
-    "CMC"
+    "GEK",
+    "CRC"
   ],
   "key": {
     "C": {
@@ -19,17 +19,17 @@
     "I": {
       "item": "yoyo-moto:ignition"
     },
-    "T": {
+    "G": {
       "item": "yoyo-moto:gearbox"
     },
-    "B": {
-      "item": "minecraft:diamond_block"
+    "E": {
+      "item": "yoyo-moto:crankcase"
     },
     "K": {
       "item": "yoyo-moto:crankshaft"
     },
-    "M": {
-      "item": "minecraft:comparator"
+    "R": {
+      "item": "yoyo-moto:radiator"
     }
   },
   "result": {

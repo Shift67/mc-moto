@@ -2,28 +2,21 @@
   "fabric:load_conditions": [
     {
       "condition": "yoyo-moto:recipe_mode",
-      "mode": "create"
+      "mode": "vanilla"
     }
   ],
   "type": "minecraft:crafting_shaped",
   "category": "misc",
   "pattern": [
-    "BIB",
-    "ISI",
-    "BIB"
+    "III"
   ],
   "key": {
-    "B": {
-      "item": "create:belt_connector"
-    },
     "I": {
-      "item": "create:iron_sheet"
-    },
-    "S": {
-      "item": "create:shaft"
+      "item": "minecraft:iron_ingot"
     }
   },
   "result": {
-    "item": "yoyo-moto:wheel"
+    "item": "yoyo-moto:metal_sheet",
+    "count": 3
   }
 }

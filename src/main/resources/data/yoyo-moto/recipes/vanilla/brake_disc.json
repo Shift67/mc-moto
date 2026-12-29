@@ -8,19 +8,19 @@
   "type": "minecraft:crafting_shaped",
   "category": "misc",
   "pattern": [
-    "BIB",
-    "IBI",
-    "BIB"
+    " P ",
+    "PNP",
+    " P "
   ],
   "key": {
-    "B": {
-      "item": "minecraft:iron_block"
+    "P": {
+      "item": "yoyo-moto:metal_sheet"
     },
-    "I": {
-      "item": "minecraft:iron_ingot"
+    "N": {
+      "item": "minecraft:iron_nugget"
     }
   },
   "result": {
-    "item": "yoyo-moto:frame"
+    "item": "yoyo-moto:brake_disc"
   }
 }
